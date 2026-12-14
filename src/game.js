@@ -47,6 +47,7 @@ export class Game {
     this.workers = new Workers(this);
     this.talk = new Talk();
     this.daylight = new Daylight(this.scene, this.room.props);
+    this.customers.onOrdered = (o) => this.orders.printDine(o);
     setTalk(this.talk);
     // people are solid: you can't walk through customers or workers
     this.player.bodies = () => [
@@ -735,7 +736,7 @@ export class Game {
       this.uiTimer = 0.2;
       const closing = this.orders.dayOver && !this.tutorial ? ' · closing' : '';
       this.hud.top(this.tutorial ? 'Tutorial' : `Day ${this.orders.day}`, this.orders.clock() + closing, this.save.money, this.save.name, this.workers.list.length);
-      this.hud.tickets(this.orders.list.filter((o) => o.status === 'open' || o.status === 'register' || (o.needsCup && o.status !== 'gone')));
+      this.hud.tickets(this.orders.list.filter((o) => o.status === 'open' || o.status === 'register' || o.status === 'seating' || (o.needsCup && o.status !== 'gone')));
       this.hud.oven(this.oven.decks);
       if (this.active) {
         const sig = this.active.tools().map((t) => t.label + t.disabled + t.active).join('|');

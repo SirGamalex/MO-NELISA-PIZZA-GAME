@@ -42,6 +42,8 @@ WAY    and wait along the counter                     fountain  |
 ## Outside (from Google Street View of 28 Lido Blvd, reference only, not used as textures)
 
 - Confirmed from Street View: single-storey building with a white front; black sign with white "MO'NELISA" letters above a long red awning; under the awning a patio fenced with low red panels, red chairs and tall bistro tables, green shrubs in planters; glass storefront with black frames and a door in the middle; sidewalk, then Lido Blvd. A pink neighbouring shop on the left and a brick building on the right (in the game they are generic, unnamed).
+- Corner lot: Bellmore Ave runs north along the shop's east side, and the awning and patio wrap around that corner. The patio runs the whole front, with a few green chairs on the sidewalk and a vent stack on the roof.
+- Street View neighbours (generic in the game, no real names): west, a lavender shop and a beige shop with blue umbrellas, then a light blue shop; east across Bellmore, a low brick building with 2-3 storey houses behind; across Lido Blvd, a small white shop with a lavender awning and a white fence. Lido Blvd has a double yellow line, curbs, and wooden utility poles with wires.
 - Dining room (Google Maps photo from 2018, may be out of date): dark red upper walls, white panelled wainscot, black ladder-back chairs, square tables, ceiling fans, wall sconces, big windows with white shades. Not applied yet.
 
 ## Neighbourhood (src/town.js, measured from Google Maps, reference only)
@@ -59,6 +61,7 @@ WAY    and wait along the counter                     fountain  |
 
 ## Changelog
 
+- 2026-12-14: matched the outside to Street View (corner on Bellmore Ave, wrapped patio and awning, neighbours, poles, parked cars); added a host stand with menus.
 - 2026-12-14: added the real front door, storefront, awning, patio with outdoor tables, street lights, and daylight that follows real sunset times.
 
 - 2026-12-14: first version, built from the project art list only (no photos yet).

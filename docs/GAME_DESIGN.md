@@ -66,7 +66,7 @@ Hire up to 9 (10 people working, counting you) from the pause menu or the end-of
 - **Make line:** sauce, cheese and toppings.
 - **Oven:** bakes, and pulls *your* pies out right when they're done (about 97%), onto the landing shelf.
 - **Cutting:** cuts, finishes and boxes/plates; also cuts your baked pies waiting on the shelf.
-- **Waiter:** seats dining-room guests at a table and carries plated food from the pass to them.
+- **Waiter:** seats guests at a table (dining room or patio), brings them a menu from the host stand, and carries plated food from the pass to them. The order ticket prints only after the guests have read the menu, so a slow waiter means slow tickets.
 - **Any job:** does whatever needs doing.
 
 **More staff = more customers.** Every worker raises how many orders can be open at once and how fast people come in, and lunch (about 12-1:30) and dinner (about 6-7:30) rushes send groups through the door together. In testing, 4 workers alone with no help from you served 28 and lost 10, so you still have to hustle.
@@ -79,7 +79,7 @@ Hire up to 9 (10 people working, counting you) from the pause menu or the end-of
 
 **Hand things to workers.** Holding food, look at a worker and press E (A on a controller) to hand it over. They do their step and pass it to whoever has the next job: dough worker stretches, oven worker bakes and pulls it on time, cutter cuts, then it's boxed/plated, or a waiter carries it to the table. If nobody has the next job, they do it themselves. Food nobody ordered goes in the slice case or on the landing shelf. Handed food is judged like yours (toppings aren't added by workers).
 
-Orders pass down the line from job to job. If nobody has the next job, the worker keeps going with it, so nothing gets stuck. Worker-made food is about 2-star quality. With no waiter, guests seat themselves and get their food right away.
+Orders pass down the line from job to job. If nobody has the next job, the worker keeps going with it, so nothing gets stuck. Worker-made food is about 2-star quality. With no waiter, guests seat themselves, take a menu from the host stand, and get their food right away.
 
 People are solid: you can't walk through customers or workers, and they don't walk through each other (they step around). Soda customers pay at the register, then you (or the register worker) hand them a cup before they can fill it; if nobody does within 90 seconds they get a refund. They stop when you're in their way and squeeze past after a couple of seconds so nobody gets stuck.
 

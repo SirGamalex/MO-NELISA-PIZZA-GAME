@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { pizza, item, isSide } from './data.js';
 import { makeReadyPie, autoCut } from './pie.js';
-import { HOST_SPOT, stepNpc, routeTo, routeBack } from './customers.js';
+import { HOST_SPOT, MENU_STAND, stepNpc, routeTo, routeBack } from './customers.js';
 import { workerType } from './talk.js';
 
 export const MAX_STAFF = 10; // including the player (Gama: 10 max)
@@ -101,7 +101,7 @@ export class Workers {
 
   drop(w) {
     if (w.job?.order?.pipe && w.job.kind === 'pipe') w.job.order.pipe.by = null;
-    if (w.job?.diner) w.job.diner.claimed = false;
+    if (w.job?.diner) { w.job.diner.claimed = false; w.job.diner.menuBy = null; }
     if (w.job?.food) this.setDown(w.job.food, w);
     if (w.job?.to) w.job.to.reserved = false;
     if (w.job?.kind === 'deliver') w.job.order.deliverBy = null;
@@ -176,6 +176,9 @@ export class Workers {
       if (w.role === 'server') {
         const diner = g.customers.list.find((c) => c.state === 'host' && !c.claimed);
         if (diner) { diner.claimed = true; return { kind: 'seat', diner, phase: 0 }; }
+        // grab a menu from the host stand and bring it to a table that just sat down
+        const needs = g.customers.list.find((c) => c.state === 'seated' && c.order.status === 'seating' && !c.hasMenu && !c.menuBy);
+        if (needs) { needs.menuBy = w.name; return { kind: 'menu', diner: needs, phase: 0 }; }
       }
     }
     if (w.role === 'server') return null;
@@ -235,6 +238,7 @@ export class Workers {
     if (j.kind === 'real') return this.startReal(w);
     if (j.kind === 'handoff') return this.startHandoff(w);
     if (j.kind === 'seat') { this.toFloor(w, [[HOST_SPOT.x + 0.5, HOST_SPOT.z]]); w.wait = 0.5; return; }
+    if (j.kind === 'menu') { this.toFloor(w, [[MENU_STAND[0] + 0.5, MENU_STAND[1]]]); w.wait = 1; return; }
     if (j.kind === 'deliver') { this.goTo(w, 'pass'); w.wait = 1.5; return; }
     j.stepIndex = 0;
     this.goTo(w, j.steps[0]);
@@ -364,6 +368,26 @@ export class Workers {
         }
       }
       this.walk(w, c.table != null ? routeBack(c.table) : [[-6.5, -0.4]]);
+      w.job = null;
+      return;
+    }
+    if (j.kind === 'menu') {
+      const c = j.diner;
+      if (j.phase === 0) {
+        if (c.state !== 'seated' || c.table == null) { c.menuBy = null; w.job = null; return; }
+        w.group.userData.carry.visible = true;
+        this.walk(w, routeTo(c.table));
+        j.phase = 1;
+        w.wait = 0.8;
+        return;
+      }
+      w.group.userData.carry.visible = false;
+      c.menuBy = null;
+      if (c.state === 'seated') {
+        g.customers.giveMenu(c);
+        g.talk.react(w, 'menu', { cooldown: 0 });
+      }
+      this.walk(w, routeBack(c.table));
       w.job = null;
       return;
     }
@@ -634,6 +658,7 @@ export class Workers {
       case 'cutreal': return 'cutting a pie';
       case 'seat': return 'seating a table';
       case 'deliver': return 'bringing food to a table';
+      case 'menu': return 'bringing menus to a table';
       case 'real': return `${{ stretch: 'stretching', oven: 'baking', cutting: 'cutting', serve: 'serving' }[j.stage]} the ${item(j.food.targetPizzaId)?.name ?? 'pie'} you handed over`;
       case 'handoff': return j.to ? `handing it to ${j.to.name}` : 'waiting to hand it off';
       default: return `${j.carrying ? 'carrying to ' + j.order.pipe.stage : j.order.pipe?.stage ?? ''} · ${item(j.order.pizzaId).name}`;

@@ -15,7 +15,7 @@ export const TOWN = {
 const SOUTH_STREETS = [
   { name: 'Parkside Dr', x: TOWN.west, north: true },
   { name: 'Baldwin Ave', x: -33 },
-  { name: 'Bellmore Ave', x: 5 },
+  { name: 'Bellmore Ave', x: 13.5, north: true }, // runs right past the shop's east side (Street View)
   { name: 'Cedarhurst Ave', x: 44 },
   { name: 'Freeport Ave', x: TOWN.east, north: true },
 ];
@@ -23,6 +23,13 @@ const ROAD_W = 9;
 const LIDO_W = 12;
 
 const std = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+
+function box3(w, h, d, mat, x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
 
 function plane(w, d, mat, x, y, z, parent) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
@@ -66,9 +73,20 @@ export function buildTown(scene, colliders, shop) {
   // Lido Blvd with sidewalks on both sides
   const lidoX0 = TOWN.west - 8, lidoX1 = TOWN.east + 8, lidoLen = lidoX1 - lidoX0, lidoMid = (lidoX0 + lidoX1) / 2;
   plane(lidoLen, LIDO_W, asphalt, lidoMid, -0.04, TOWN.lidoZ, town);
-  for (let x = lidoX0 + 2; x < lidoX1; x += 6) plane(3, 0.15, line, x, -0.03, TOWN.lidoZ, town);
-  plane(lidoLen, TOWN.lidoZ - LIDO_W / 2 - shop.frontZ, walk, lidoMid, -0.005, (shop.frontZ + TOWN.lidoZ - LIDO_W / 2) / 2, town);
-  plane(lidoLen, 4, walk, lidoMid, -0.005, TOWN.lidoZ + LIDO_W / 2 + 2, town);
+  // double yellow centre line
+  for (const dz of [-0.12, 0.12]) plane(lidoLen, 0.1, line, lidoMid, -0.03, TOWN.lidoZ + dz, town);
+  box3(lidoLen, 0.15, 0.25, std('#d8d2c6'), lidoMid, 0.02, TOWN.lidoZ - LIDO_W / 2, town); // curbs
+  box3(lidoLen, 0.15, 0.25, std('#d8d2c6'), lidoMid, 0.02, TOWN.lidoZ + LIDO_W / 2, town);
+  // sidewalks on both sides, with gaps where the cross streets meet Lido Blvd
+  const gaps = SOUTH_STREETS.map((st) => [st.x - ROAD_W / 2, st.x + ROAD_W / 2]).sort((a, b) => a[0] - b[0]);
+  const pieces = [];
+  let from = lidoX0;
+  for (const [g0, g1] of gaps) { if (g0 > from) pieces.push([from, g0]); from = Math.max(from, g1); }
+  pieces.push([from, lidoX1]);
+  for (const [a, b] of pieces) {
+    plane(b - a, TOWN.lidoZ - LIDO_W / 2 - shop.frontZ, walk, (a + b) / 2, -0.005, (shop.frontZ + TOWN.lidoZ - LIDO_W / 2) / 2, town);
+    plane(b - a, 4, walk, (a + b) / 2, -0.005, TOWN.lidoZ + LIDO_W / 2 + 2, town);
+  }
 
   // cross streets
   const southTop = TOWN.lidoZ + LIDO_W / 2;
@@ -96,15 +114,49 @@ export function buildTown(scene, colliders, shop) {
 
   // Lido Blvd, north side: a row of shops on both sides of the shop (the shop is x shop.x0..shop.x1)
   let i = 0;
-  for (const [a, b] of [[TOWN.west + ROAD_W / 2 + 1, shop.x0 - 0.5], [shop.x1 + 0.5, TOWN.east - ROAD_W / 2 - 1]]) {
-    for (let x = a; x + 8 <= b; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
+  // west of the shop, like Street View: a lavender one-storey shop and a beige one with blue umbrellas
+  // out front, then a small light-blue one (all generic, no names)
+  const westRow = [['#d6c3dd', 3.7, true], ['#e6dcb8', 3.9, true], ['#bfd8e6', 3.3, false]];
+  let xr = shop.x0 - 0.3;
+  for (const [color, h, umbrellas] of westRow) {
+    addBuilding(xr - 10, xr, shop.frontZ - 12, shop.frontZ, h, color, false);
+    if (umbrellas) {
+      for (const ux of [xr - 7, xr - 3]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 6), std('#dddddd'));
+        pole.position.set(ux, 1.15, shop.frontZ + 1.6);
+        town.add(pole);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.5, 8), std('#24407a'));
+        top.position.set(ux, 2.4, shop.frontZ + 1.6);
+        town.add(top);
+        const table = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 12), std('#2a2a2a'));
+        table.position.set(ux, 0.75, shop.frontZ + 1.6);
+        town.add(table);
+        colliders.push({ x0: ux - 0.5, x1: ux + 0.5, z0: shop.frontZ + 1.1, z1: shop.frontZ + 2.1 });
+      }
+    }
+    xr -= 10.5;
   }
+  for (let x = TOWN.west + ROAD_W / 2 + 1; x + 10 <= xr; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
+  // east, across Bellmore Ave: a low brick building with white-trimmed shopfronts, then more shops
+  const bx = 13.5 + ROAD_W / 2 + 0.5;
+  addBuilding(bx, bx + 16, shop.frontZ - 10, shop.frontZ, 3.4, '#9a4a36', false);
+  for (let x = bx + 16.5; x + 10 <= TOWN.east - ROAD_W / 2 - 1; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
   // behind the shops, houses up to Bayside Dr
   for (let z = shop.frontZ - 26; z > TOWN.north + ROAD_W / 2 + 4; z -= 14) {
     for (let x = TOWN.west + ROAD_W / 2 + 2; x + 9 < TOWN.east - ROAD_W / 2 - 1; x += 13) {
+      if (SOUTH_STREETS.some((st) => st.north && x < st.x + ROAD_W / 2 + 1 && x + 9 > st.x - ROAD_W / 2 - 1)) continue; // a street runs here
       addBuilding(x, x + 9, z - 10, z, 5 + (i % 2), pick(HOUSES, i++));
     }
   }
+  // across Lido Blvd from the shop: a small white one-storey shop with a lavender awning and a white fence
+  const sz = TOWN.lidoZ + LIDO_W / 2 + 4.5;
+  addBuilding(-6, 1, sz, sz + 7, 3.2, '#f3f1ec', false);
+  const lav = new THREE.Mesh(new THREE.BoxGeometry(7, 0.5, 0.8), std('#8a86c8'));
+  lav.position.set(-2.5, 2.8, sz - 0.3);
+  town.add(lav);
+  box3(10, 1.6, 0.08, std('#f7f7f4'), 7, 0.8, sz + 2, town);
+  colliders.push({ x0: 2, x1: 12, z0: sz + 1.95, z1: sz + 2.05 });
+
   // south of Lido Blvd: houses facing each cross street
   const streets = SOUTH_STREETS.map((s) => s.x);
   for (let k = 0; k < streets.length - 1; k++) {
@@ -140,6 +192,37 @@ export function buildTown(scene, colliders, shop) {
     w.position.set(b.x, 1.5, b.z + b.d / 2 + 0.02);
     town.add(w);
   }
+
+  // wooden utility poles with wires along the north curb
+  const wood = std('#6b5136');
+  const poleZ = TOWN.lidoZ - LIDO_W / 2 - 0.5;
+  const poles = [];
+  for (let x = TOWN.west + 6; x < TOWN.east; x += 32) {
+    const px = Math.abs(x - 1.5) < 4 ? x + 6 : x; // keep the shop door clear
+    box3(0.25, 9, 0.25, wood, px, 4.5, poleZ, town);
+    box3(1.8, 0.12, 0.12, wood, px, 8.4, poleZ, town);
+    colliders.push({ x0: px - 0.2, x1: px + 0.2, z0: poleZ - 0.2, z1: poleZ + 0.2 });
+    poles.push(px);
+  }
+  const wireMat = new THREE.LineBasicMaterial({ color: '#222222' });
+  for (const dy of [8.3, 7.7]) {
+    const pts = poles.map((px) => new THREE.Vector3(px, dy, poleZ));
+    town.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
+  }
+  // a few parked cars along the curb (generic)
+  const carColors = ['#f2f2f2', '#2b2f3a', '#8a2f3c', '#c9c9c9'];
+  [[-30, 0], [-12, 1], [24, 2], [45, 3]].forEach(([cx, k]) => {
+    const z = TOWN.lidoZ - LIDO_W / 2 + 1.2;
+    box3(4.2, 0.8, 1.8, std(carColors[k]), cx, 0.55, z, town);
+    box3(2.2, 0.6, 1.6, std(carColors[k]), cx - 0.2, 1.2, z, town);
+    for (const wx of [-1.4, 1.4]) for (const wz of [-0.9, 0.9]) {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 10), std('#1a1a1a'));
+      wh.rotation.x = Math.PI / 2;
+      wh.position.set(cx + wx, 0.33, z + wz);
+      town.add(wh);
+    }
+    colliders.push({ x0: cx - 2.1, x1: cx + 2.1, z0: z - 0.9, z1: z + 0.9 });
+  });
 
   // the edges of where you can walk
   const pad = ROAD_W / 2 + 1;

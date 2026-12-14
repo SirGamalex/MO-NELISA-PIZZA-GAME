@@ -162,6 +162,7 @@ const day = await page.evaluate(`(async () => { ${helpers}
   // hand a baked, uncut pie to the dough worker: they pass it on until it's served
   g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'oven' }, { role: 'server' }]);
   const handOrder = g.orders.spawn({ type: 'dine', pizzaId: g.orders.menu[1].id });
+  g.orders.printDine(handOrder); // skip the menu part for this check
   const handed = window.__makeReadyPie(g.orders.menu[1]);
   handed.cuts = []; handed.orderId = handOrder.id; // the helper cuts it; uncut it to test the cutter step
   g.setHeld(handed);
@@ -175,11 +176,13 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('handed pie went: ' + handLog.join(' -> ') + ' | order ' + handOrder.status);
   if (handOrder.status !== 'done') throw new Error('handed pie was never served');
   g.workedToday = 4;
-  let pulled = false, dined = 0, overlaps = 0, steps = 0;
+  let pulled = false, dined = 0, overlaps = 0, steps = 0, menusByWaiter = 0, menuJobs = 0;
   for (let i = 0; i < 2000 && g.mode !== 'summary'; i++) {
     g.orders.update(0.5); g.customers.update(0.5, g.camera); g.workers.update(0.5);
     if (!pulled && g.shelf.slots.includes(mine)) { pulled = true; log.push('oven worker pulled your pie onto the shelf at ' + Math.round(mine.bake * 100) + '%'); }
-    for (const o of g.orders.list) if (o.deliverBy) o.byWaiter = true;
+    for (const o of g.orders.list) { if (o.deliverBy) o.byWaiter = true; if (o.type === 'dine' && o.status === 'open') o.printed = true; }
+    for (const c of g.customers.list) if (c.hasMenu && c.menuBy === undefined) c.gotMenu = true;
+    menusByWaiter = Math.max(menusByWaiter, g.workers.list.filter((w) => w.job?.kind === 'menu').length ? ++menuJobs : 0);
     const ppl = g.people().slice(1).map((x) => x.pos);
     let worst = 9;
     for (let a = 0; a < ppl.length; a++) for (let b = a + 1; b < ppl.length; b++) worst = Math.min(worst, Math.hypot(ppl[a].x - ppl[b].x, ppl[a].z - ppl[b].z));
@@ -189,6 +192,7 @@ const day = await page.evaluate(`(async () => { ${helpers}
     for (const s of g.stations) s.update(0.5);
     if (g.orders.dayOver && g.orders.active.length === 0) g.endDay();
   }
+  log.push('dining tickets printed after menus: ' + g.orders.list.filter((o) => o.printed).length + ', waiter menu trips seen: ' + (menuJobs > 0));
   log.push('moments with two people overlapping: ' + overlaps + ' of ' + steps);
   if (overlaps > steps * 0.05) log.push('WARNING people overlapping too much');
   log.push('your pie cut by a worker: ' + (mine.slices() > 0) + ', most diners eating at once: ' + dined + ', plates carried by the waiter: ' + g.orders.list.filter((o) => o.byWaiter).length);

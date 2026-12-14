@@ -43,6 +43,11 @@ export class Hud {
       if (o.needsCup && o.status === 'done') {
         return `<div class="ticket reg"><div class="tk-top"><b>#${o.id}</b> <span>AT THE REGISTER · cup</span></div><div class="tk-name">Hand them a soda cup</div></div>`;
       }
+      if (o.status === 'seating') {
+        const st = o.customer?.state;
+        const what = st === 'host' || st === 'entering' ? 'Waiting to be seated' : o.customer?.hasMenu ? 'Reading the menu' : 'Needs a menu';
+        return `<div class="ticket dine"><div class="tk-top"><b>#${o.id}</b> <span>DINING ROOM · table</span></div><div class="tk-name">${what}</div><div class="bar"><i style="width:${frac * 100}%;background:${col}"></i></div></div>`;
+      }
       const tag = o.status === 'register' ? 'AT THE REGISTER · ring up' : o.type === 'togo' ? 'TAKE-OUT · box' : o.type === 'dine' ? 'DINING ROOM · plate' : 'SLICE · case';
       const name = o.status === 'register' ? (o.type === 'soda' ? 'Wants a soda cup' : 'Waiting to order') : `${p.name}${o.type === 'slice' ? ' slice' : ''}`;
       return `<div class="ticket ${o.status === 'register' ? 'reg' : o.type}"><div class="tk-top"><b>#${o.id}</b> <span>${tag}</span></div><div class="tk-name">${this.esc(name)}${o.soda && o.status !== 'register' ? (o.needsCup ? ' <small>+ soda: HAND THEM A CUP</small>' : ' <small>+ soda</small>') : ''}</div><div class="bar"><i style="width:${frac * 100}%;background:${col}"></i></div></div>`;

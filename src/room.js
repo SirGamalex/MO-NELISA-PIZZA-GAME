@@ -10,8 +10,9 @@ export const DINING = { x0: -15, x1: -7 };
 export const BACK = { top: 0.92 };
 // front door (glass, swings open) and the outdoor patio under the awning
 export const FRONT_DOOR = { x0: 1.0, x1: 2.0 };
-export const PATIO = { x0: -6.6, x1: 6.6, z1: 2.6 + 2.5 };
-export const OUTDOOR_TABLES = [[-5.2, 3.9], [-3.2, 3.9], [-1.1, 3.9], [3.9, 3.9], [5.7, 3.9]];
+// the patio runs along the whole front (dining room too) and wraps the east corner onto Bellmore Ave
+export const PATIO = { x0: -14.6, x1: 8.8, z1: 2.6 + 2.5, eastZ0: 0.2 };
+export const OUTDOOR_TABLES = [[-13, 3.9], [-10.6, 3.9], [-8.3, 3.9], [-5.2, 3.9], [-3.2, 3.9], [-1.1, 3.9], [3.9, 3.9], [5.9, 3.9], [8.0, 1.2]];
 
 const mats = {};
 function mat(key, make) {
@@ -147,7 +148,7 @@ export function buildRoom(scene) {
   box(doorW + 0.2, 0.3, 0.14, wallMat, doorW / 2, 2.75, 0, doorPivot.parent); // transom
   props.frontDoor = doorPivot;
   // outside face of the wall above the windows (white) and the parapet with the black sign
-  const facadeWhite = std({ color: '#f2f0ea' });
+  const facadeWhite = std({ color: '#ffffff', emissive: '#3c3a36' });
   box(W + 0.3, H - 2.6 + 0.9, 0.12, white, 0, 2.6 + (H - 2.6 + 0.9) / 2, 0.1, front);
   const frontSign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.6), new THREE.MeshBasicMaterial({ map: textSignTexture("MO'NELISA", null, '#151515', '#ffffff') }));
   frontSign.position.set(0, 3.75, 0.17);
@@ -159,7 +160,7 @@ export function buildRoom(scene) {
   room.add(outside);
   // the sidewalk, street and neighbourhood are built in town.js
   // outside of the building's other walls and roof (only visible from outside)
-  const shell = std({ color: '#ece8df' });
+  const shell = std({ color: '#ffffff', emissive: '#3c3a36' });
   const bx0 = DINING.x0 - 0.15, bx1 = ROOM.maxX + 0.2, bz0 = ROOM.minZ - 0.2, BH = H + 0.9;
   const face = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), shell); m.position.set(x, y, z); m.rotation.y = ry; room.add(m); };
   face(bx1 - bx0, BH, (bx0 + bx1) / 2, BH / 2, bz0, Math.PI); // back
@@ -171,17 +172,31 @@ export function buildRoom(scene) {
   room.add(roofTop);
   // dining room's street side: white wall with dark windows
   box(DINING.x1 - DINING.x0, BH, 0.1, shell, (DINING.x0 + DINING.x1) / 2, BH / 2, ROOM.maxZ + 0.08, room);
+  box(DINING.x1 - DINING.x0, 1.0, 0.06, std({ color: '#7d1712' }), (DINING.x0 + DINING.x1) / 2, 0.5, ROOM.maxZ + 0.15, room);
   for (let x = DINING.x0 + 1.2; x < DINING.x1 - 0.8; x += 2.2) box(1.6, 1.5, 0.05, std({ color: '#2b3440' }), x, 1.7, ROOM.maxZ + 0.15, room);
   // the long red awning over the patio
   const awningMat = std({ color: '#c42a22', side: THREE.DoubleSide });
-  const awn = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 2.9), awningMat);
-  awn.position.set(0, 2.75, 1.4);
+  const AW0 = PATIO.x0 - 0.2, AW1 = PATIO.x1 + 0.1, AWL = AW1 - AW0, AWM = (AW0 + AW1) / 2;
+  const awn = new THREE.Mesh(new THREE.PlaneGeometry(AWL, 2.9), awningMat);
+  awn.position.set(AWM, 2.75, 1.4);
   awn.rotation.x = -Math.PI / 2 + 0.2;
   outside.add(awn);
-  const valance = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 0.3), awningMat);
-  valance.position.set(0, 2.32, 2.82);
+  const valance = new THREE.Mesh(new THREE.PlaneGeometry(AWL, 0.3), awningMat);
+  valance.position.set(AWM, 2.32, 2.82);
   outside.add(valance);
-  for (const x of [-(W - 0.6) / 2, 0, (W - 0.6) / 2]) box(0.06, 2.3, 0.06, blackFrame, x, 1.15, 2.8, outside); // posts
+  // small white words on the valance, like the real one
+  for (const [word, x] of [['pizzeria', AW0 + 1.2], ['italian restaurant', AW1 - 1.6]]) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(word.length * 0.09, 0.16), new THREE.MeshBasicMaterial({ map: textSignTexture(word, null, '#c42a22', '#ffffff'), transparent: false }));
+    t.position.set(x, 2.32, 2.83);
+    outside.add(t);
+  }
+  // the awning wraps the east corner over the side patio
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(1.8, ROOM.maxZ - PATIO.eastZ0 + 0.2), awningMat);
+  side.position.set(ROOM.maxX + 0.2 + 0.9, 2.75, (PATIO.eastZ0 - ROOM.maxZ) / 2);
+  side.rotation.x = -Math.PI / 2;
+  side.position.y = 2.6;
+  outside.add(side);
+  for (const x of [AW0 + 0.1, -7, 0, AW1 - 0.1]) box(0.06, 2.3, 0.06, blackFrame, x, 1.15, 2.8, outside); // posts
   // patio fence: low red panels with an opening in front of the door
   const fence = std({ color: '#b3201c' });
   const PZ = PATIO.z1 - ROOM.maxZ;
@@ -189,10 +204,24 @@ export function buildRoom(scene) {
     box(x1 - x0, 0.9, 0.06, fence, (x0 + x1) / 2, 0.45, PZ, outside);
     colliders.push({ x0, x1, z0: PATIO.z1 - 0.05, z1: PATIO.z1 + 0.05 });
   }
-  for (const x of [PATIO.x0, PATIO.x1]) {
-    box(0.06, 0.9, PZ, fence, x, 0.45, PZ / 2, outside);
-    colliders.push({ x0: x - 0.05, x1: x + 0.05, z0: ROOM.maxZ, z1: PATIO.z1 });
+  // west end, and the east side running back along Bellmore Ave
+  box(0.06, 0.9, PZ, fence, PATIO.x0, 0.45, PZ / 2, outside);
+  colliders.push({ x0: PATIO.x0 - 0.05, x1: PATIO.x0 + 0.05, z0: ROOM.maxZ, z1: PATIO.z1 });
+  const eastLen = PATIO.z1 - PATIO.eastZ0;
+  box(0.06, 0.9, eastLen, fence, PATIO.x1, 0.45, (PATIO.z1 + PATIO.eastZ0) / 2 - ROOM.maxZ, outside);
+  colliders.push({ x0: PATIO.x1 - 0.05, x1: PATIO.x1 + 0.05, z0: PATIO.eastZ0, z1: PATIO.z1 });
+  const backLen = PATIO.x1 - (ROOM.maxX + 0.2);
+  box(backLen, 0.9, 0.06, fence, ROOM.maxX + 0.2 + backLen / 2, 0.45, PATIO.eastZ0 - ROOM.maxZ, outside);
+  colliders.push({ x0: ROOM.maxX + 0.2, x1: PATIO.x1, z0: PATIO.eastZ0 - 0.05, z1: PATIO.eastZ0 + 0.05 });
+  // green wooden chairs on the sidewalk by the west corner
+  const adir = std({ color: '#2f5a3a' });
+  for (const x of [PATIO.x0 + 0.6, PATIO.x0 + 1.5]) {
+    box(0.6, 0.1, 0.6, adir, x, 0.4, PZ + 0.7, outside);
+    box(0.6, 0.7, 0.08, adir, x, 0.75, PZ + 0.98, outside);
+    colliders.push({ x0: x - 0.32, x1: x + 0.32, z0: PATIO.z1 + 0.35, z1: PATIO.z1 + 1.05 });
   }
+  // vent stack on the roof
+  box(0.5, 1.0, 0.5, std({ color: '#7a3a2a' }), -2, H + 1.3, ROOM.minZ + 2 - ROOM.maxZ, outside);
   // outdoor seating: tall bistro tables with red chairs
   const chairMat = std({ color: '#e0474c' });
   const topMat = std({ color: '#3a2a22' });
@@ -217,6 +246,10 @@ export function buildRoom(scene) {
     sh.position.set(x, 0.7, PZ - 0.35);
     outside.add(sh);
   }
+  // host stand with menus, by the dining-room doorway (inside)
+  box(0.5, 1.1, 0.4, std({ color: '#3a2418' }), -6.5, 0.55, 1.6 - ROOM.maxZ, outside);
+  box(0.24, 0.04, 0.32, std({ color: '#7a1a14' }), -6.5, 1.13, 1.6 - ROOM.maxZ, outside);
+  colliders.push({ x0: -6.75, x1: -6.25, z0: 1.4, z1: 1.8 });
   // street lights (they come on after sunset)
   props.streetLights = [];
   for (const x of [-8, 8]) {

@@ -17,6 +17,7 @@ export const WORKER_TYPES = {
     idle: ['Back in my day we had ONE oven.', 'You call that a rush? Ha!', 'Fold your slice. Always fold.', 'Nobody touches my dough.'],
     rush: ['Here we go. Everybody focus!', 'Rush is on! Heads down!'],
     cup: ['Cup\'s right here, boss.', 'Fill it up, free refills today.'],
+    menu: ['Here\'s your menu. Take your time.', 'Menus! Specials are on the back.'],
   } },
   sarcastic: { label: 'sarcastic', lines: {
     behind: ['Excuse me, pizza person coming through.', 'Behind you. Like, right behind you.', 'Wow, great spot to stand.'],
@@ -27,6 +28,7 @@ export const WORKER_TYPES = {
     idle: ['Is it closing time yet?', 'I smell like garlic. Forever.', 'Ten more minutes and I\'m a legend.'],
     rush: ['Oh good, everybody\'s hungry at once.', 'Cool. Cool cool cool.'],
     cup: ['Here\'s your cup. Try not to spill it.'],
+    menu: ['Menu. It has words on it.', 'Here you go. Spoiler: pizza.'],
   } },
   hype: { label: 'hype', lines: {
     behind: ['BEHIND! Let\'s GO!', 'Make a hole, make a hole!', 'Coming in hot!'],
@@ -37,6 +39,7 @@ export const WORKER_TYPES = {
     idle: ['We are CRUSHING it today!', 'Best pizza on the island, no cap.', 'Who\'s ready for the dinner rush?!'],
     rush: ['RUSH TIME BABY!', 'This is what we train for!'],
     cup: ['Cup for you! Refills on me!'],
+    menu: ['MENUS! The Grandma pie is FIRE!', 'Here you go, enjoy!'],
   } },
   sweet: { label: 'sweet', lines: {
     behind: ['Behind you, sorry!', 'Excuse me, hot pie!', 'Sorry, sorry, coming through!'],
@@ -47,6 +50,7 @@ export const WORKER_TYPES = {
     idle: ['Everybody drink some water!', 'I love the smell in here.', 'Look how busy we are, that\'s good!'],
     rush: ['Oh my gosh, here they come!', 'Okay! We can do this!'],
     cup: ['Here\'s your cup, enjoy!', 'Free refills today, sweetie!'],
+    menu: ['Here are your menus, hon!', 'Welcome! Here\'s the menu.'],
   } },
   dadjoke: { label: 'jokester', lines: {
     behind: ['Behind! That\'s my best side.', 'Coming through, saucy business!', 'Pardon my crust!'],
@@ -57,6 +61,7 @@ export const WORKER_TYPES = {
     idle: ['Why did the pizza go to the doctor? It felt crumby.', 'I\'d tell a pizza joke but it\'s too cheesy.', 'Our dough is like my jokes. Rising.'],
     rush: ['Uh oh, the line is crustier than me!', 'Rush hour? More like slice hour!'],
     cup: ['Here\'s your cup. It\'s soda-licious.'],
+    menu: ['Menus! Read \'em and eat.', 'I recommend the pizza. Shocking, I know.'],
   } },
 };
 const WORKER_TYPE_KEYS = Object.keys(WORKER_TYPES);

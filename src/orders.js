@@ -43,7 +43,7 @@ export class Orders {
   }
 
   get active() {
-    return this.list.filter((o) => o.status === 'open' || o.status === 'register');
+    return this.list.filter((o) => o.status === 'open' || o.status === 'register' || o.status === 'seating');
   }
 
   get dayOver() {
@@ -121,12 +121,12 @@ export class Orders {
     const counter = type !== 'dine';
     const patience = opts.patience ?? (counter ? PATIENCE.register : PATIENCE.dine);
     const soda = type === 'soda' || (counter && (opts.soda ?? Math.random() < 0.25));
-    const o = { id: nextOrderId++, type, pizzaId: id, soda, patience, timeLeft: patience, status: counter ? 'register' : 'open', customer: null, paid: 0 };
+    const o = { id: nextOrderId++, type, pizzaId: id, soda, patience, timeLeft: patience, status: counter ? 'register' : 'seating', customer: null, paid: 0 };
     this.list.push(o);
     o.customer = this.game.customers.spawn(o);
-    if (!counter) this.addTicket(o);
+    // dining room: they get seated and handed a menu first; the ticket prints once they've ordered
     const name = item(id).name;
-    this.game.hud.toast(type === 'dine' ? `Dining room ticket: ${name}` : 'A customer is at the register.');
+    this.game.hud.toast(type === 'dine' ? 'Guests for the dining room are coming in.' : 'A customer is at the register.');
     this.game.audio?.ding();
     return o;
   }
@@ -197,6 +197,15 @@ export class Orders {
   layoutTickets() {
     const t = this.list.filter((o) => o.ticketMesh);
     t.forEach((o, i) => o.ticketMesh.position.set(0.7 - i * 0.2, -0.12, 0));
+  }
+
+  // a seated guest read the menu and ordered: the ticket prints
+  printDine(o) {
+    if (o.status !== 'seating') return;
+    o.status = 'open';
+    this.addTicket(o);
+    this.game.hud.toast(`Dining room ticket: ${item(o.pizzaId).name}`);
+    this.game.audio?.ding();
   }
 
   // hand a paid soda customer their empty cup; they go fill it at the fountain

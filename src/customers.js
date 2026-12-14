@@ -78,6 +78,7 @@ export const REGISTER_X = -3.6;
 const WAIT_Z = COUNTER.z1 + 1.1;
 // dining room: diners wait by the doorway to be seated (by a waiter if you have one)
 export const HOST_SPOT = new THREE.Vector3(-5.9, 0, 0.5);
+export const MENU_STAND = [-6.5, 1.6]; // host stand with a stack of menus, by the dining-room doorway
 const DOORWAY_PT = new THREE.Vector3(-7.2, 0, 0.35);
 // dining room tables, then the outdoor patio tables (last)
 export const TABLES = [[-9.2, -1.2], [-9.2, 1.2], [-11.8, -1.2], [-11.8, 1.2], [-9.2, -3.6], [-11.8, -3.6], [-14, 0.4], [-14, -2.4],
@@ -85,6 +86,7 @@ export const TABLES = [[-9.2, -1.2], [-9.2, 1.2], [-11.8, -1.2], [-11.8, 1.2], [
 const IN_DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ - 0.7); // just inside the front door
 const OUT_DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ + 0.8); // just outside it
 const outdoors = (i) => TABLES[i]?.[2] === 'out';
+const PATIO_LANE = ROOM.maxZ + 2.0; // between the outdoor tables and the fence
 const GATE = new THREE.Vector3(1.5, 0, ROOM.maxZ + 3.3); // the patio opening, on the sidewalk
 const farAway = () => new THREE.Vector3(Math.random() < 0.5 ? -11 : 11, 0, ROOM.maxZ + 3.4); // down the sidewalk
 
@@ -92,11 +94,15 @@ const farAway = () => new THREE.Vector3(Math.random() < 0.5 ? -11 : 11, 0, ROOM.
 export function routeTo(i, who = 'waiter') {
   const [tx, tz] = TABLES[i];
   if (!outdoors(i)) return [[-7.2, 0.35], [tx + (who === 'waiter' ? 1.2 : 0.7), tz]];
-  return [[IN_DOOR.x, IN_DOOR.z], [OUT_DOOR.x, OUT_DOOR.z], who === 'waiter' ? [tx, tz - 0.6] : [tx + 0.55, tz]];
+  // along the patio first so nobody cuts through the building corner
+  // the walking lane on the patio is between the tables and the fence, so nobody walks through seated guests
+  const end = who === 'waiter' ? [tx - 0.55, tz + 0.55] : [tx + 0.55, tz];
+  return [[IN_DOOR.x, IN_DOOR.z], [OUT_DOOR.x, OUT_DOOR.z], [OUT_DOOR.x, PATIO_LANE], [end[0], PATIO_LANE], end];
 }
 export function routeBack(i) {
   if (!outdoors(i)) return [[-7.2, 0.35], [-6.5, -0.4]];
-  return [[OUT_DOOR.x, OUT_DOOR.z], [IN_DOOR.x, IN_DOOR.z], [-6.5, -0.4]];
+  const [tx] = TABLES[i];
+  return [[tx - 0.55, PATIO_LANE], [OUT_DOOR.x, PATIO_LANE], [OUT_DOOR.x, OUT_DOOR.z], [IN_DOOR.x, IN_DOOR.z], [-6.5, -0.4]];
 }
 
 export class Customers {
@@ -106,6 +112,23 @@ export class Customers {
     this.fountain = fountainSpot;
     this.hasServer = false; // set by the game when a waiter is working
     this.tablesTaken = new Set();
+  }
+
+  giveMenu(c) {
+    if (c.hasMenu) return;
+    c.hasMenu = true;
+    c.readT = 0;
+    this.giveMenuProp(c, true);
+  }
+
+  giveMenuProp(c, on) {
+    if (!c.menuProp) {
+      c.menuProp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.02), new THREE.MeshLambertMaterial({ color: '#7a1a14' }));
+      c.menuProp.position.set(0, 1.25, 0.25);
+      c.menuProp.rotation.x = -0.5;
+      c.group.add(c.menuProp);
+    }
+    c.menuProp.visible = on;
   }
 
   clear() {
@@ -241,7 +264,7 @@ export class Customers {
     if (c.table != null) {
       this.tablesTaken.delete(c.table);
       c.plate?.removeFromParent();
-      if (outdoors(c.table)) { c.target = OUT_DOOR.clone().setX(1.73); c.path = [GATE.clone().setX(1.73), farAway()]; }
+      if (outdoors(c.table)) { c.target = new THREE.Vector3(TABLES[c.table][0] + 0.55, 0, PATIO_LANE); c.path = [new THREE.Vector3(1.73, 0, PATIO_LANE), GATE.clone().setX(1.73), farAway()]; }
       else { c.target = DOORWAY_PT.clone(); c.path = [HOST_SPOT.clone(), ...out]; }
     } else if (c.wasEntering) {
       c.target = GATE.clone().setX(1.73);
@@ -283,6 +306,7 @@ export class Customers {
         if (!this.hasServer && c.hostT > 2.5) this.seat(c); // no waiter: they seat themselves
       } else if (c.state === 'to_table') {
         c.state = 'seated';
+        c.menuT = 0;
         TALK?.react(c, 'seated', { chance: 0.4 });
       } else if (c.state === 'eating') {
         c.eatT += dt;
@@ -308,6 +332,13 @@ export class Customers {
       }
       if (c.state === 'waiting' || (c.state === 'queue' && !walking)) c.group.rotation.y = Math.PI; // face the counter
       if ((c.state === 'seated' || c.state === 'eating') && !walking) c.group.rotation.y = -Math.PI / 2; // face the table
+      // menus: a waiter hands them one (or they grab one themselves if nobody's waiting tables)
+      if (c.state === 'seated' && c.order.status === 'seating') {
+        if (c.hasMenu) {
+          c.readT = (c.readT || 0) + dt;
+          if (c.readT > 6) { this.giveMenuProp(c, false); this.onOrdered?.(c.order); }
+        } else if (!this.hasServer && (c.menuT += dt) > 3) this.giveMenu(c);
+      }
       // chatter
       if (c.sayArrive > 0 && (c.sayArrive -= dt) <= 0) TALK?.react(c, 'arrive', { chance: 0.45 });
       const left = c.order.timeLeft / c.order.patience;
