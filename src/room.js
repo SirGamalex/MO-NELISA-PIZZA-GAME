@@ -316,11 +316,21 @@ export function buildRoom(scene) {
   for (let z = BB.z0 + 0.6; z < BB.z1 - 0.3; z += 1.6) box(0.3, 1.9, 0.12, darkWood, ROOM.minX + 0.15, 2.05, z, room);
   const mirror = std({ color: '#c9d3d8', metalness: 0.9, roughness: 0.08 });
   const tv = std({ color: '#0c0d10', roughness: 0.3 });
+  const tvTex = textSignTexture("MO'NELISA", 'Italian Restaurant & Pizzeria', '#16202c', '#ffffff');
   let k = 0;
   for (let z = BB.z0 + 1.4; z < BB.z1 - 0.6; z += 1.6, k++) {
     if (k % 2) box(0.04, 1.0, 1.3, mirror, ROOM.minX + 0.03, 2.25, z, room);
     else {
       box(0.06, 0.75, 1.25, tv, ROOM.minX + 0.08, 2.35, z, room);
+      // the screen: a placeholder MO'NELISA title card (Gama's idea)
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.65), new THREE.MeshBasicMaterial({ color: '#16202c' }));
+      scr.position.set(ROOM.minX + 0.115, 2.35, z);
+      scr.rotation.y = Math.PI / 2;
+      room.add(scr);
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.27), new THREE.MeshBasicMaterial({ map: tvTex }));
+      card.position.set(ROOM.minX + 0.12, 2.37, z);
+      card.rotation.y = Math.PI / 2;
+      room.add(card);
       for (const s of [-1, 1]) { const x = box(0.02, 0.02, 1.4, darkWood, ROOM.minX + 0.05, 1.7, z, room); x.rotation.x = s * 0.45; }
     }
   }
