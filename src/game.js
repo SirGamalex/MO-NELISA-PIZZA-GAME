@@ -166,6 +166,15 @@ export class Game {
     this.startDay();
   }
 
+  // everyone who takes up space: you, customers (not ones on their way out the door) and workers
+  people() {
+    return [
+      { pos: this.bodyPos, player: true },
+      ...this.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ pos: c.group.position })),
+      ...this.workers.list.map((w) => ({ pos: w.group.position })),
+    ];
+  }
+
   // where your body is (at a station the camera zooms in, but you're still standing in front of it)
   get bodyPos() {
     return this.mode === 'station' && this.walkPose ? this.walkPose.pos : this.camera.position;
@@ -676,7 +685,7 @@ export class Game {
       this.player.update(dt, this.pad);
       this.orders.update(dt);
       for (const s of this.stations) s.update(dt);
-      this.customers.update(dt, this.camera, this.bodyPos);
+      this.customers.update(dt, this.camera, this.bodyPos, this.workers.list.map((w) => w.group.position));
       this.workers.update(dt);
       this.tutorial?.update(dt);
       if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();
@@ -699,7 +708,7 @@ export class Game {
       this.uiTimer = 0.2;
       const closing = this.orders.dayOver && !this.tutorial ? ' · closing' : '';
       this.hud.top(this.tutorial ? 'Tutorial' : `Day ${this.orders.day}`, this.orders.clock() + closing, this.save.money, this.save.name, this.workers.list.length);
-      this.hud.tickets(this.orders.active);
+      this.hud.tickets(this.orders.list.filter((o) => o.status === 'open' || o.status === 'register' || (o.needsCup && o.status !== 'gone')));
       this.hud.oven(this.oven.decks);
       if (this.active) {
         const sig = this.active.tools().map((t) => t.label + t.disabled + t.active).join('|');

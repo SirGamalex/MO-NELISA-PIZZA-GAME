@@ -77,7 +77,7 @@ Hire up to 4 (5 people working, counting you) from the pause menu or the end-of-
 
 Orders pass down the line from job to job. If nobody has the next job, the worker keeps going with it, so nothing gets stuck. Worker-made food is about 2-star quality. With no waiter, guests seat themselves and get their food right away.
 
-People are solid: you can't walk through customers or workers. They stop when you're in their way and squeeze past after a couple of seconds so nobody gets stuck.
+People are solid: you can't walk through customers or workers, and they don't walk through each other (they step around). Soda customers pay at the register, then you (or the register worker) hand them a cup before they can fill it; if nobody does within 90 seconds they get a refund. They stop when you're in their way and squeeze past after a couple of seconds so nobody gets stuck.
 
 ## Orders
 

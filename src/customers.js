@@ -6,17 +6,37 @@ const SKIN = ['#f1d3b6', '#d9a77c', '#b07a52', '#7d5236', '#4f3323', '#f6dcc6'];
 const SHIRT = ['#2f5d8a', '#8a2f3c', '#3f7a4a', '#d6a228', '#6b4c9a', '#e07b39', '#444b55', '#c9d3dc', '#1f7a7a'];
 const PANTS = ['#2b2f3a', '#4a3a2a', '#5a6a7a', '#1d1d1d', '#7a6a55'];
 const HAIR = ['#1a1209', '#4a2e16', '#8a5a2b', '#c9a15a', '#8a8a8a', '#2a1a10'];
-// people stop instead of walking into you; after a couple of seconds they squeeze past
-export function blockedByPlayer(npc, p, step, player, dt) {
-  if (!player) return false;
-  const dx = player.x - p.x, dz = player.z - p.z;
-  const d = Math.hypot(dx, dz);
-  const ahead = step.x * dx + step.z * dz > 0;
-  if (d < 0.62 && ahead) {
-    npc.blockT = (npc.blockT || 0) + dt;
-    return npc.blockT < 2.5;
+// Everyone is solid: people step around each other (and you). If they're stuck for a couple of
+// seconds they squeeze past, so nobody can get jammed forever.
+const NPC_GAP = 0.5; // centre-to-centre distance two people keep
+const PLAYER_GAP = 0.62;
+const _side = new THREE.Vector3();
+function clear(npc, x, z, from, others) {
+  for (const o of others) {
+    if (o.pos === npc.group.position) continue;
+    const gap = o.player ? PLAYER_GAP : NPC_GAP;
+    const dNew = Math.hypot(x - o.pos.x, z - o.pos.z);
+    if (dNew < gap && dNew < Math.hypot(from.x - o.pos.x, from.z - o.pos.z) - 1e-4) return false;
   }
-  npc.blockT = 0;
+  return true;
+}
+// move npc toward its target by up to `len`, stepping around people; returns true if it moved
+export function stepNpc(npc, p, dir, len, others, dt) {
+  if (clear(npc, p.x + dir.x * len, p.z + dir.z * len, p, others)) {
+    p.addScaledVector(dir, len);
+    npc.blockT = 0;
+    return true;
+  }
+  // try to step around them (keep to the right first)
+  for (const a of [-0.9, 0.9, -1.6, 1.6]) {
+    _side.copy(dir).applyAxisAngle(THREE.Object3D.DEFAULT_UP, a);
+    if (clear(npc, p.x + _side.x * len * 0.8, p.z + _side.z * len * 0.8, p, others)) {
+      p.addScaledVector(_side, len * 0.8);
+      return true;
+    }
+  }
+  npc.blockT = (npc.blockT || 0) + dt;
+  if (npc.blockT > 2.5) { p.addScaledVector(dir, len); return true; } // squeeze past
   return false;
 }
 
@@ -24,7 +44,9 @@ const pick = (a) => a[(Math.random() * a.length) | 0];
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 
 export const DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ - 0.4);
-const SLOTS = [-1.9, -0.6, 0.7, 2.0, 3.2];
+// places to wait for food along the front counter (two rows, so nobody stands inside anybody)
+const SLOTS = [];
+for (const row of [0, 0.65]) for (let x = -2.2; x <= 3.4; x += 0.65) SLOTS.push({ x: +x.toFixed(2), row });
 export const SLICE_SPOT = 4.6;
 export const REGISTER_X = -3.6;
 const WAIT_Z = COUNTER.z1 + 1.1;
@@ -49,20 +71,27 @@ export class Customers {
   }
 
   freeTable() {
-    const i = TABLES.findIndex((_, k) => !this.tablesTaken.has(k));
-    return i < 0 ? (Math.random() * TABLES.length) | 0 : i;
+    return TABLES.findIndex((_, k) => !this.tablesTaken.has(k));
+  }
+
+  // diners waiting to be seated line up by the doorway
+  layoutHost() {
+    this.list.filter((c) => c.state === 'host').forEach((c, i) => c.target.set(HOST_SPOT.x + i * 0.6, 0, HOST_SPOT.z));
   }
 
   // walk a diner (and their waiter, if any) to a table
   seat(c) {
-    if (c.state !== 'host') return;
+    if (c.state !== 'host') return false;
     const i = this.freeTable();
+    if (i < 0) return false; // every table is full: keep waiting
     this.tablesTaken.add(i);
     c.table = i;
     const [tx, tz] = TABLES[i];
     c.path = [new THREE.Vector3(tx + 0.7, 0, tz)];
     c.target = DOORWAY_PT.clone();
     c.state = 'to_table';
+    this.layoutHost();
+    return true;
   }
 
   tablePos(c) {
@@ -99,6 +128,7 @@ export class Customers {
     const c = { group: g, bubble, order, target: dine ? HOST_SPOT.clone() : new THREE.Vector3(), state: dine ? 'host' : 'queue', t: 0, slotX: null, path: [] };
     this.list.push(c);
     if (!dine) this.layoutQueue();
+    else this.layoutHost();
     return c;
   }
 
@@ -118,15 +148,17 @@ export class Customers {
       return;
     }
     c.state = 'walking_in';
-    c.slotX = c.order.type === 'slice' ? SLICE_SPOT : this.freeSlot();
-    c.target.set(c.slotX, 0, WAIT_Z);
+    const slot = c.order.type === 'slice' ? { x: SLICE_SPOT + (this.list.filter((x) => x.slotX === SLICE_SPOT && x !== c && x.state !== 'leaving').length % 3) * 0.55 - 0.55, row: 0 } : this.freeSlot();
+    c.slotX = c.order.type === 'slice' ? SLICE_SPOT : slot.x;
+    c.slot = slot;
+    c.target.set(slot.x, 0, WAIT_Z + slot.row);
     this.layoutQueue();
   }
 
   freeSlot() {
-    const taken = this.list.filter((c) => c.state !== 'leaving' && c.slotX != null).map((c) => c.slotX);
-    const free = SLOTS.filter((x) => !taken.includes(x));
-    return free.length ? pick(free) : pick(SLOTS) + (Math.random() - 0.5) * 0.4;
+    const taken = this.list.filter((c) => c.state !== 'leaving' && c.slot).map((c) => c.slot);
+    const free = SLOTS.filter((s) => !taken.includes(s));
+    return free.length ? pick(free) : { x: pick(SLOTS).x, row: 1.3 }; // packed: stand further back
   }
 
   leave(c, happy) {
@@ -149,7 +181,10 @@ export class Customers {
       return;
     }
     const wasQueued = c.state === 'queue';
+    const wasHost = c.state === 'host';
     c.state = 'leaving';
+    c.slot = null;
+    if (wasHost) this.layoutHost();
     c.happy = happy;
     if (wasQueued) this.layoutQueue();
     const out = DOOR.clone().add(new THREE.Vector3(0, 0, 1.5));
@@ -168,7 +203,9 @@ export class Customers {
     c.bubble.material.color.set(happy ? '#3fbf5a' : '#d23c2c');
   }
 
-  update(dt, camera, body = camera.position) {
+  update(dt, camera, body = camera.position, people = []) {
+    const others = [{ pos: body, player: true }, ...people.map((pos) => ({ pos })),
+      ...this.list.filter((c) => c.state !== 'leaving').map((c) => ({ pos: c.group.position }))];
     for (const c of [...this.list]) {
       c.t += dt;
       const p = c.group.position;
@@ -182,7 +219,7 @@ export class Customers {
       const walking = dist > 0.05;
       if (walking) {
         to.normalize();
-        if (!blockedByPlayer(c, p, to, body, dt)) p.addScaledVector(to, Math.min(dist, dt * 1.3));
+        stepNpc(c, p, to, Math.min(dist, dt * 1.3), others, dt);
         c.group.rotation.y = Math.atan2(to.x, to.z);
       } else if (c.state === 'walking_in') {
         c.state = 'waiting';

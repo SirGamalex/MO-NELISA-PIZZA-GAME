@@ -105,7 +105,8 @@ const tut = await page.evaluate(`(async () => { ${helpers}
   await until(() => g.tutorial.sliceOrder);
   log.push('tutorial step ' + g.tutorial.step + ' mode ' + g.mode + ' paused ' + g.paused);
   const so = g.tutorial.sliceOrder;
-  await enter('register'); st('register').tools()[0].onClick(); await leave();
+  await enter('register'); st('register').tools()[0].onClick();
+  st('register').tools().find((t) => t.label.startsWith('Hand a cup')).onClick(); await leave();
   await enter('slice'); st('slice').tools().find((t) => t.label.startsWith('Serve')).onClick(); await leave();
   await until(() => g.tutorial.isFinal);
   log.push('slice: ' + so.status + ' final=' + g.tutorial.isFinal);
@@ -122,7 +123,11 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('day ' + g.orders.day + ' slice case: ' + g.sliceCase.stock.map((s) => s.pizzaId + ' x' + s.slices).join(', '));
   if (g.sliceCase.stock.length !== 2) throw new Error('slice case should start with 2 pies');
   const k = g.orders.spawn({ type: 'togo', pizzaId: 'garlic_knots', soda: true });
-  await enter('register'); st('register').tools().find((t) => t.label.includes('#' + k.id)).onClick(); await leave();
+  await enter('register'); st('register').tools().find((t) => t.label.includes('#' + k.id)).onClick();
+  if (!k.needsCup) throw new Error('soda customer should need a cup');
+  st('register').tools().find((t) => t.label.startsWith('Hand a cup to #' + k.id)).onClick();
+  log.push('handed soda cup: ' + !k.needsCup);
+  await leave();
   g.target = { pizzaId: 'garlic_knots', orderId: k.id };
   const d = await enter('dough'); d.take('knots'); d.flour(); const t = d.pie;
   for (let i = 1; i < t.count; i++) { const u = -0.9 + (1.8 * i) / t.count; d.onDown(ray(t, u, -0.8)); d.onUp(ray(t, u, 0.8)); }
@@ -165,15 +170,22 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('handed pie went: ' + handLog.join(' -> ') + ' | order ' + handOrder.status);
   if (handOrder.status !== 'done') throw new Error('handed pie was never served');
   g.workedToday = 4;
-  let pulled = false, dined = 0;
+  let pulled = false, dined = 0, overlaps = 0, steps = 0;
   for (let i = 0; i < 2000 && g.mode !== 'summary'; i++) {
     g.orders.update(0.5); g.customers.update(0.5, g.camera); g.workers.update(0.5);
     if (!pulled && g.shelf.slots.includes(mine)) { pulled = true; log.push('oven worker pulled your pie onto the shelf at ' + Math.round(mine.bake * 100) + '%'); }
     for (const o of g.orders.list) if (o.deliverBy) o.byWaiter = true;
+    const ppl = g.people().slice(1).map((x) => x.pos);
+    let worst = 9;
+    for (let a = 0; a < ppl.length; a++) for (let b = a + 1; b < ppl.length; b++) worst = Math.min(worst, Math.hypot(ppl[a].x - ppl[b].x, ppl[a].z - ppl[b].z));
+    if (worst < 0.3) overlaps++;
+    steps++;
     dined = Math.max(dined, g.customers.list.filter((c) => c.state === 'eating').length);
     for (const s of g.stations) s.update(0.5);
     if (g.orders.dayOver && g.orders.active.length === 0) g.endDay();
   }
+  log.push('moments with two people overlapping: ' + overlaps + ' of ' + steps);
+  if (overlaps > steps * 0.05) throw new Error('people keep walking through each other');
   log.push('your pie cut by a worker: ' + (mine.slices() > 0) + ', most diners eating at once: ' + dined + ', plates carried by the waiter: ' + g.orders.list.filter((o) => o.byWaiter).length);
   if (!pulled) throw new Error('oven worker never pulled the pie');
   const saved = JSON.parse(localStorage.getItem('monelisa-pizza-slot-0') || '{}');

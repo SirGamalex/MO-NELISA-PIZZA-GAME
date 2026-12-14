@@ -40,9 +40,12 @@ export class Hud {
       const p = item(o.pizzaId);
       const frac = o.patience === Infinity ? 1 : Math.max(0, o.timeLeft / o.patience);
       const col = frac > 0.5 ? '#3fbf5a' : frac > 0.25 ? '#e6b422' : '#d23c2c';
+      if (o.needsCup && o.status === 'done') {
+        return `<div class="ticket reg"><div class="tk-top"><b>#${o.id}</b> <span>AT THE REGISTER · cup</span></div><div class="tk-name">Hand them a soda cup</div></div>`;
+      }
       const tag = o.status === 'register' ? 'AT THE REGISTER · ring up' : o.type === 'togo' ? 'TAKE-OUT · box' : o.type === 'dine' ? 'DINING ROOM · plate' : 'SLICE · case';
       const name = o.status === 'register' ? (o.type === 'soda' ? 'Wants a soda cup' : 'Waiting to order') : `${p.name}${o.type === 'slice' ? ' slice' : ''}`;
-      return `<div class="ticket ${o.status === 'register' ? 'reg' : o.type}"><div class="tk-top"><b>#${o.id}</b> <span>${tag}</span></div><div class="tk-name">${this.esc(name)}${o.soda && o.status !== 'register' ? ' <small>+ soda</small>' : ''}</div><div class="bar"><i style="width:${frac * 100}%;background:${col}"></i></div></div>`;
+      return `<div class="ticket ${o.status === 'register' ? 'reg' : o.type}"><div class="tk-top"><b>#${o.id}</b> <span>${tag}</span></div><div class="tk-name">${this.esc(name)}${o.soda && o.status !== 'register' ? (o.needsCup ? ' <small>+ soda: HAND THEM A CUP</small>' : ' <small>+ soda</small>') : ''}</div><div class="bar"><i style="width:${frac * 100}%;background:${col}"></i></div></div>`;
     }).join('');
     if (html !== this._lastTickets) {
       $('tickets').innerHTML = html || '<div class="ticket empty">No orders yet</div>';

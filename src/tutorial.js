@@ -17,7 +17,7 @@ export class Tutorial {
     const past = () => this.order?.status === 'done';
     this.steps = [
       { text: () => `Welcome to MO'NELISA! ${k('Walk with W A S D and look with the mouse.', 'Walk with the left stick and look with the right stick.')}`, done: () => game.camera.position.distanceTo(this.startPos) > 1.2 },
-      { text: () => `A customer is waiting. Walk to the cash register on the front counter and press ${k('E', 'A')}.`, at: 'register', enter: () => { this.order = game.orders.spawn({ type: 'togo', pizzaId: 'neapolitan', patience: Infinity }); }, done: () => game.active?.id === 'register' },
+      { text: () => `A customer is waiting. Walk to the cash register on the front counter and press ${k('E', 'A')}.`, at: 'register', enter: () => { this.order = game.orders.spawn({ type: 'togo', pizzaId: 'neapolitan', patience: Infinity, soda: false }); }, done: () => game.active?.id === 'register' },
       { text: () => `Ring them up: ${k('click their order (or press 1)', 'press Y on their order')}. They pay now.`, at: 'register', done: () => this.order.status === 'open' },
       { text: () => `Step back (${k('E or Esc', 'B')}) and go to the dough station at the back left. Press ${k('E', 'A')}.`, at: 'dough', done: () => past() || game.active?.id === 'dough' },
       { text: () => `Make sure the take-out order is picked under "What are you making?", then grab a dough ball (${k('press 1', 'Y')}).`, at: 'dough', done: () => past() || !!pie() },
@@ -32,7 +32,7 @@ export class Tutorial {
       { text: () => `Take it to the cutting board (wooden board on the front counter) and press ${k('E', 'A')}. The finish counter next to it is for toppings that go on after the oven.`, at: 'cut', done: () => past() || [st('finish').pie, st('cut').pie].includes(pie()) || pie()?.slices() > 0 },
       { text: () => `Drag 4 cuts straight through the middle with the pizza wheel to make 8 slices.`, at: 'cut', done: () => past() || pie()?.slices() >= 8 },
       { text: () => 'Step back and go to the box station (white boxes on the counter). Box it for the customer.', at: 'box', done: () => this.order.status === 'done' },
-      { text: () => 'A slice customer! Ring them up at the register.', at: 'register', enter: () => { this.sliceOrder = game.orders.spawn({ type: 'slice', pizzaId: 'pepperoni', patience: Infinity }); }, done: () => this.sliceOrder.status === 'open' },
+      { text: () => 'A slice customer who wants a soda too! Ring them up at the register, then click "Hand a cup" so they can fill it at the fountain.', at: 'register', enter: () => { this.sliceOrder = game.orders.spawn({ type: 'slice', pizzaId: 'pepperoni', patience: Infinity, soda: true }); }, done: () => this.sliceOrder.status === 'open' && !this.sliceOrder.needsCup },
       { text: () => 'Serve them a pepperoni slice from the glass slice case at the right end of the counter.', at: 'slice', done: () => this.sliceOrder.status === 'done' },
       { text: () => 'You\'re ready! Garlic knots work the same way: knot dough, flour, cut the log, tie each piece, bake, then garlic oil and Parmesan. Square pies use a pan. Press Enter (or Start on a controller) to open the shop for Day 1.', final: true, done: () => false },
     ];

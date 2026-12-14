@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { pizza, item, isSide } from './data.js';
 import { makeReadyPie, autoCut } from './pie.js';
-import { HOST_SPOT, blockedByPlayer } from './customers.js';
+import { HOST_SPOT, stepNpc } from './customers.js';
 
 export const MAX_STAFF = 5; // including the player
 export const wageFor = (day) => 10 + 2.5 * (Math.max(1, day) - 1);
@@ -179,6 +179,8 @@ export class Workers {
 
     // register: ring up customers, serve slices
     if (this.canHelp(w, 'register')) {
+      const cup = o.list.find((x) => x.needsCup && x.status !== 'gone' && !mine.has(x.id));
+      if (cup && g.active?.id !== 'register') return { kind: 'cup', order: cup, steps: ['register'] };
       const wait = w.role === 'register' ? 1.5 : 4;
       const line = o.atRegister.find((x) => !mine.has(x.id) && x.patience - x.timeLeft > wait);
       if (line && g.active?.id !== 'register') return { kind: 'register', order: line, steps: ['register'] };
@@ -254,7 +256,7 @@ export class Workers {
         const d = to.length();
         walking = true;
         to.normalize();
-        if (!blockedByPlayer(w, p, to, this.game.bodyPos, dt)) p.addScaledVector(to, Math.min(d, dt * 1.8));
+        stepNpc(w, p, to, Math.min(d, dt * 1.8), this.game.people(), dt);
         w.group.rotation.y = Math.atan2(to.x, to.z);
       }
       w.group.children.forEach((m) => {
@@ -269,13 +271,14 @@ export class Workers {
       if (!w.job) {
         w.job = this.pickJob(w);
         if (w.job) { w.home = false; this.startJob(w); }
-        else if (w.role === 'server' && p.z < -2.2) this.toFloor(w, [[-6.2, 0.9]]); // waiters stand by the dining room
+        else if (w.role === 'server' && p.z < -2.2) this.toFloor(w, [[-6.5, -0.4]]); // waiters stand by the dining room
         else if (w.role !== 'server' && w.role !== 'any' && !w.home) { w.home = true; this.goTo(w, HOME[w.role]); } // wait at their station
         continue;
       }
       // order gone (walked out / finished by you)?
       const o = w.job.order;
-      if (o && w.job.kind !== 'deliver' && o.status !== (w.job.kind === 'register' ? 'register' : 'open')) {
+      if (o && w.job.kind === 'cup' && !o.needsCup) { this.drop(w); continue; }
+      if (o && w.job.kind !== 'deliver' && w.job.kind !== 'cup' && o.status !== (w.job.kind === 'register' ? 'register' : 'open')) {
         this.drop(w);
         continue;
       }
@@ -320,6 +323,7 @@ export class Workers {
     if (j.kind === 'seat') {
       const c = j.diner;
       if (j.phase === 0) {
+        if (c.state === 'host' && g.customers.freeTable() < 0) { c.claimed = false; w.job = null; return; } // no free table yet
         if (c.state === 'host') {
           g.customers.seat(c);
           const t = g.customers.tablePos(c);
@@ -329,7 +333,7 @@ export class Workers {
           return;
         }
       }
-      this.walk(w, [[-7.2, 0.35], [-6.2, 0.9]]);
+      this.walk(w, [[-7.2, 0.35], [-6.5, -0.4]]);
       w.job = null;
       return;
     }
@@ -348,7 +352,7 @@ export class Workers {
       o.awaitingDelivery = false;
       if (c) g.customers.leave(c, true); // starts eating
       w.group.userData.carry.visible = false;
-      this.walk(w, [[-7.2, 0.35], [-6.2, 0.9]]);
+      this.walk(w, [[-7.2, 0.35], [-6.5, -0.4]]);
       w.job = null;
       return;
     }
@@ -356,6 +360,7 @@ export class Workers {
     const step = j.steps[j.stepIndex];
     if (step === 'dough' || step === 'oven') w.group.userData.carry.visible = true;
     if (j.kind === 'register') g.orders.ringUp(j.order);
+    if (j.kind === 'cup') g.orders.giveCup(j.order, w.name);
     if (j.kind === 'slice') {
       const s = g.sliceCase.stock.find((x) => x.pizzaId === j.order.pizzaId && x.slices > 0);
       if (s) g.sliceCase.serve(j.order, s);
@@ -502,7 +507,7 @@ export class Workers {
     } else if (j.stage === 'serve') {
       this.serveReal(w, f, j.order2, j.toTable);
       w.job = null;
-      if (j.toTable) this.walk(w, [[-7.2, 0.35], [-6.2, 0.9]]);
+      if (j.toTable) this.walk(w, [[-7.2, 0.35], [-6.5, -0.4]]);
       return;
     }
     this.passOn(w, f);
@@ -590,6 +595,7 @@ export class Workers {
     if (!j) return 'waiting for work';
     switch (j.kind) {
       case 'register': return 'at the register';
+      case 'cup': return 'handing out a soda cup';
       case 'slice': return 'serving a slice';
       case 'restock': return 'restocking slices';
       case 'pull': return 'pulling a pie from the oven';

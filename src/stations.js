@@ -576,17 +576,33 @@ class Register extends Station {
       id: 'register', name: 'Cash register', pos: v3(-3.6, COUNTER.top + 0.2, CZ),
       view: { pos: v3(-3.6, 1.8, -2.85), target: v3(-3.6, COUNTER.top + 0.15, -1.2) },
     });
+    // a sleeve of empty soda cups by the register
+    const cups = new THREE.Group();
+    const white = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+    for (let i = 0; i < 6; i++) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.13, 10), white);
+      c.position.y = i * 0.025;
+      cups.add(c);
+    }
+    cups.position.set(-3.15, COUNTER.top + 0.07, CZ + 0.1);
+    game.scene.add(cups);
   }
   tools() {
-    const q = this.game.orders.atRegister;
-    if (!q.length) return [{ label: 'Nobody in line', disabled: true, onClick() {} }];
-    return q.map((o) => ({
+    const g = this.game;
+    const cups = g.orders.list.filter((o) => o.needsCup && o.status !== 'gone');
+    const cupTools = cups.map((o) => ({
+      label: `Hand a cup to #${o.id}`, key: true, color: '#2f8fd6', group: 'Paid for a soda: give them their cup',
+      onClick: () => { g.orders.giveCup(o); g.refreshStationUI(); },
+    }));
+    const q = g.orders.atRegister;
+    if (!q.length) return cupTools.length ? cupTools : [{ label: 'Nobody in line', disabled: true, onClick() {} }];
+    return [...cupTools, ...q.map((o) => ({
       label: o.type === 'soda' ? `Ring up #${o.id}: soda cup (free refills this visit) ${money(orderPrice(o))}` : `Ring up #${o.id}: ${item(o.pizzaId).name}${o.type === 'slice' ? ' slice' : ' (take-out)'}${o.soda ? ' + soda cup' : ''} ${money(orderPrice(o))}`,
       key: true, color: '#3fbf8a', group: 'Customers in line',
       onClick: () => this.game.orders.ringUp(o),
-    }));
+    }))];
   }
-  help() { return 'Take the order and the money. Then make it while they wait at the counter.'; }
+  help() { return 'Take the order and the money. Soda customers need a cup handed to them. Then make the food while they wait.'; }
 }
 
 // ---------------- SLICE CASE (showcase) ----------------

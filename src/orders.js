@@ -71,6 +71,21 @@ export class Orders {
         }
       }
     }
+    // waiting too long for a paid cup: they want their money back
+    for (const o of this.list) {
+      if (!o.needsCup || o.status === 'gone') continue;
+      o.cupT += dt;
+      if (o.cupT > 90) {
+        o.needsCup = false;
+        const refund = SODA.price.cup;
+        this.game.addMoney(-refund);
+        this.stats.earned -= refund;
+        this.stats.refunds += refund;
+        if (o.status === 'done' && o.customer) this.game.customers.leave(o.customer, false);
+        else if (o.customer) { o.customer.filled = true; this.game.customers.toCounter(o.customer); } // still wants their food
+        this.game.hud.toast(`#${o.id} never got a cup (refunded ${money(refund)}).`, 'bad');
+      }
+    }
     for (const o of this.active) {
       if (o.patience === Infinity) continue;
       o.timeLeft -= dt;
@@ -126,20 +141,21 @@ export class Orders {
       this.stats.earned += price;
       this.stats.sodas = (this.stats.sodas || 0) + 1;
       this.game.addMoney(price);
-      if (o.customer) this.game.customers.toCounter(o.customer);
-      this.game.hud.toast(`Sold a soda cup: ${money(price)} (free refills this visit)`, 'good');
+      o.needsCup = true;
+      o.cupT = 0;
+      this.game.hud.toast(`Sold a soda cup: ${money(price)}. Hand them a cup!`, 'good');
       this.game.audio?.cash();
       return;
     }
-    if (o.soda) this.stats.sodas = (this.stats.sodas || 0) + 1;
+    if (o.soda) { this.stats.sodas = (this.stats.sodas || 0) + 1; o.needsCup = true; o.cupT = 0; }
     o.status = 'open';
     const p = o.patience === Infinity ? Infinity : o.type === 'slice' ? PATIENCE.slice : PATIENCE.togo;
     o.patience = p;
     o.timeLeft = p;
     this.stats.earned += price;
     this.game.addMoney(price);
-    if (o.customer) this.game.customers.toCounter(o.customer);
-    this.game.hud.toast(`Rang up ${item(o.pizzaId).name}${o.type === 'slice' ? ' slice' : ''}${o.soda ? ' + soda' : ''}: ${money(price)}`, 'good');
+    if (o.customer && !o.needsCup) this.game.customers.toCounter(o.customer);
+    this.game.hud.toast(`Rang up ${item(o.pizzaId).name}${o.type === 'slice' ? ' slice' : ''}${o.soda ? ' + soda (hand them a cup!)' : ''}: ${money(price)}`, 'good');
     this.game.audio?.cash();
   }
 
@@ -180,6 +196,16 @@ export class Orders {
   layoutTickets() {
     const t = this.list.filter((o) => o.ticketMesh);
     t.forEach((o, i) => o.ticketMesh.position.set(0.7 - i * 0.2, -0.12, 0));
+  }
+
+  // hand a paid soda customer their empty cup; they go fill it at the fountain
+  giveCup(o, by) {
+    if (!o.needsCup) return;
+    o.needsCup = false;
+    const c = o.customer;
+    if (c && c.state !== 'leaving') this.game.customers.toCounter(c);
+    this.game.audio?.thud();
+    if (by) this.game.hud.toast(`${by} handed #${o.id} a cup.`);
   }
 
   expire(o) {
