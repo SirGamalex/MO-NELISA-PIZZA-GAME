@@ -36,9 +36,13 @@ function askToMove(npc, o, dir) {
   _away.set(-dir.z, 0, dir.x);
   if (_away.dot(op.clone().sub(npc.group.position)) < 0) _away.negate();
   const nx = op.x + _away.x * 0.45, nz = op.z + _away.z * 0.45;
-  // stay in your area: workers behind the counter, customers in front of it
-  const z = other.kind === 'worker' ? (op.z < -2.2 ? Math.min(-2.65, Math.max(-3.95, nz)) : nz) : Math.max(-1.25, nz);
-  op.set(op.x + (nx - op.x) * 0.5, 0, op.z + (z - op.z) * 0.5);
+  // stay in your area: workers behind the counters keep to the aisle or the kitchen lane
+  let x = nx, z = nz;
+  if (other.kind === 'worker') {
+    if (op.z < PIZZA_COUNTER.z0 - 0.1) z = Math.min(PIZZA_COUNTER.z0 - 0.35, Math.max(ROOM.minZ + 1.15, nz));
+    else if (op.x < BAR.x0) x = Math.min(BAR.x0 - 0.2, Math.max(ROOM.minX + 0.9, nx));
+  }
+  op.set(op.x + (x - op.x) * 0.5, 0, op.z + (z - op.z) * 0.5);
   other.movedT = 1.2;
 }
 // move npc toward its target by up to `len`, stepping around people; returns true if it moved

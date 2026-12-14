@@ -55,7 +55,7 @@ Build one phase at a time. The game must be playable after every phase. After ea
 ## Phase 8 (later, Gama's ideas, 2026-12-14): Grow the business
 - Buy neighbouring shops and empty storefronts on the main street; customize your restaurant. MO'NELISA stays the starting point and the heart of the game.
 - Open locations in major US cities.
-- Kids come in with drawings and ask to pin them on a board in the shop; say yes and it goes up (generic made-up drawings).
+- [x] Kids come in with drawings and ask to pin them on a board in the shop; say yes and it goes up (generic made-up drawings). Built 2026-12-14: up to 3 kids a day, board by the front door holds 12, drawings are saved.
 
 ## Phase 6: Co-op multiplayer
 - Follow `MULTIPLAYER_PLAN.md` phases 1-4

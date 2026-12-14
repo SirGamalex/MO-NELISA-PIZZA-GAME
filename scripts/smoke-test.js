@@ -176,6 +176,14 @@ const day = await page.evaluate(`(async () => { ${helpers}
   }
   log.push('handed pie went: ' + handLog.join(' -> ') + ' | order ' + handOrder.status);
   if (handOrder.status !== 'done') throw new Error('handed pie was never served');
+  // a kid brings a drawing: walk in, ask, say yes, it goes on the board and is saved
+  const drawsBefore = (g.save.drawings || []).length;
+  const kid = g.kids.spawn();
+  for (let i = 0; i < 400 && kid.state !== 'asking'; i++) g.kids.update(0.1, []);
+  const asked = kid.state;
+  g.kids.accept(kid);
+  log.push('kid asked: ' + asked + ', drawings saved: ' + g.save.drawings.length + ', on the board: ' + g.kids.board.children.length);
+  if (asked !== 'asking' || g.save.drawings.length !== drawsBefore + 1 || g.kids.board.children.length < 1) throw new Error('kid drawing did not go on the board');
   g.workedToday = 4;
   let pulled = false, dined = 0, overlaps = 0, steps = 0, menusByWaiter = 0, menuJobs = 0;
   for (let i = 0; i < 2000 && g.mode !== 'summary'; i++) {

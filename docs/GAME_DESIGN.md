@@ -105,3 +105,7 @@ Recipes marked `"status": "inferred"` are guesses. The in-game recipe card shows
 ## Multiplayer
 
 Planned for later. See `MULTIPLAYER_PLAN.md`.
+
+## Kids' drawings
+
+Now and then a kid walks in holding a drawing and asks if it can go on the board (the KIDS' ART cork board by the front door). Look at them and press E (A on a controller) to say yes: it gets pinned up, the parent leaves $2, and the drawing stays on the board in your save. The board shows the newest 12. Ignore the kid for about 45 seconds and they leave a little sad. Up to 3 kids come each day. The drawings are made up (crayon pizzas, the shop, stick people).

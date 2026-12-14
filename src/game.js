@@ -5,6 +5,7 @@ import { createStations, judge } from './stations.js';
 import { Orders } from './orders.js';
 import { Customers, setTalk } from './customers.js';
 import { Talk } from './talk.js';
+import { Kids } from './kids.js';
 import { buildTown } from './town.js';
 import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
@@ -46,6 +47,7 @@ export class Game {
     this.shelf = this.stations.find((s) => s.id === 'shelf');
     this.workers = new Workers(this);
     this.talk = new Talk();
+    this.kids = new Kids(this);
     this.daylight = new Daylight(this.scene, this.room.props);
     this.customers.onOrdered = (o) => this.orders.printDine(o);
     setTalk(this.talk);
@@ -181,6 +183,7 @@ export class Game {
       { pos: this.bodyPos, player: true },
       ...this.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ pos: c.group.position, npc: c })),
       ...this.workers.list.map((w) => ({ pos: w.group.position, npc: w })),
+      ...this.kids.list.filter((k) => k.state !== 'leaving').map((k) => ({ pos: k.group.position, npc: k })),
     ];
   }
 
@@ -327,6 +330,7 @@ export class Game {
     for (const s of this.sliceCase.stock) s.pie.dispose();
     this.sliceCase.stock = [];
     this.customers.clear();
+    this.kids.reset();
     this.talk?.clear();
     this.workers.reset();
     this.orders.reset(this.orders.day);
@@ -554,7 +558,8 @@ export class Game {
       }
       if (e.code === 'Enter' && this.tutorial?.isFinal) { this.endTutorial(true); return; }
       if (this.mode === 'walk' && this.player.locked) {
-        if (e.code === 'KeyE' && this.focusWorker) this.handTo(this.focusWorker);
+        if (e.code === 'KeyE' && this.focusKid) this.kids.accept(this.focusKid);
+        else if (e.code === 'KeyE' && this.focusWorker) this.handTo(this.focusWorker);
         else if (e.code === 'KeyE' && this.focus) this.enterStation(this.focus);
         if (e.code === 'KeyQ') this.trash();
       }
@@ -646,7 +651,8 @@ export class Game {
 
     if (this.mode === 'walk') {
       if (this.paused) this.pause(false);
-      if (p.pressed(BTN.A) && this.focusWorker) this.handTo(this.focusWorker);
+      if (p.pressed(BTN.A) && this.focusKid) this.kids.accept(this.focusKid);
+      else if (p.pressed(BTN.A) && this.focusWorker) this.handTo(this.focusWorker);
       else if (p.pressed(BTN.A) && this.focus) this.enterStation(this.focus);
       if (p.pressed(BTN.X)) this.trash();
       if (p.pressed(BTN.START)) {
@@ -715,6 +721,7 @@ export class Game {
       this.updateDoor(dt);
       if (!this.tutorial) this.talk.banter(dt, this.workers.list, this.customers.list);
       this.workers.update(dt);
+      if (!this.tutorial) this.kids.update(dt, this.people());
       this.tutorial?.update(dt);
       if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();
     }
@@ -722,10 +729,12 @@ export class Game {
     if (live) {
       this.focus = this.findFocus();
       this.focusWorker = this.held ? this.findWorker() : null;
+      this.focusKid = this.focusWorker ? null : this.kids.find();
       if (this.focusWorker && this.focus && this._stationAng < this._workerAng) this.focusWorker = null; // aiming more at the station
       this.hud.crosshair(true);
       const use = this.pad.active ? 'A' : 'E';
-      this.hud.prompt(this.focusWorker ? `${use}: hand it to ${this.focusWorker.name} (${roleName(this.focusWorker.role)})`
+      this.hud.prompt(this.focusKid ? `${use}: say yes and pin their drawing on the board`
+        : this.focusWorker ? `${use}: hand it to ${this.focusWorker.name} (${roleName(this.focusWorker.role)})`
         : this.focus ? `${use}: ${this.focus.name}` : this.held ? `${this.pad.active ? 'X' : 'Q'}: throw away` : '');
     } else if (this.mode !== 'station') {
       this.hud.prompt('');

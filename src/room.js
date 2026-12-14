@@ -504,8 +504,13 @@ export function buildRoom(scene) {
   wreath.rotation.y = Math.PI / 2;
   room.add(wreath);
   box(0.06, 0.18, 0.22, std({ color: '#c41e1e' }), ROOM.maxX - 0.16, 2.38, -0.95, room);
-  // cork board by the front door, and the big soda-bottle recycling bin
-  box(0.04, 0.7, 1.0, std({ color: '#b98a5a' }), ROOM.maxX - 0.02, 1.6, 1.8, room);
+  // cork board by the front door (kids' drawings get pinned here, see kids.js), and the big soda-bottle bin
+  box(0.04, 1.05, 1.3, std({ color: '#b98a5a' }), ROOM.maxX - 0.02, 1.8, 1.75, room);
+  for (const [h, w, dy, dz] of [[0.05, 1.38, 0.55, 0], [0.05, 1.38, -0.55, 0], [1.15, 0.05, 0, 0.67], [1.15, 0.05, 0, -0.67]]) box(0.05, h, w, darkWood, ROOM.maxX - 0.03, 1.8 + dy, 1.75 + dz, room);
+  const kidsSign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshBasicMaterial({ map: textSignTexture("KIDS' ART", null, '#d62828', '#ffffff') }));
+  kidsSign.position.set(ROOM.maxX - 0.06, 2.48, 1.75);
+  kidsSign.rotation.y = -Math.PI / 2;
+  room.add(kidsSign);
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 1.2, 12), std({ color: '#2a2a2a', roughness: 0.4 }));
   bottle.position.set(ROOM.maxX - 0.3, 0.6, 2.25);
   room.add(bottle);
