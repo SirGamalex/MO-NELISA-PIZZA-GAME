@@ -1,0 +1,43 @@
+# Build plan
+
+Build one phase at a time. The game must be playable after every phase. After each change: `npm run dev`, play it, fix console errors (`npm run check` runs a headless smoke test).
+
+## Phase 0: Sources of truth ✅
+- `data/pizzas.json` (23 pizzas, real prices, unlock days, inferred recipes), `data/ingredients.json`
+- `docs/` (this plan, GAME_DESIGN, LAYOUT, PIZZAIOLO_NOTES), `reference/` folders
+
+## Phase 1: Walk the room ✅
+- Vite + Three.js project, cross-platform npm scripts
+- Low-poly room from the art list (counter, stools, floor, tin ceiling, fans, brick wainscot, boxes, slice case, hood + subway tile, awning, dining room through the doorway)
+- First-person WASD + mouse, collisions, E to zoom into a station, Esc to step back
+- HUD, pause menu, save/load in `localStorage`
+
+## Phase 2: Make a pie ✅
+- Dough station: dough ball or pan, flour, press the middle, stretch outward, keep a rim
+- Make line: sauces, cheeses, toppings with order tracking (Upside Down cheese first)
+- Oven with multiple decks and a doneness meter; pies keep baking while you walk away
+- Finish & cut: post-bake toppings, pizza wheel cuts
+- Serve: box, plate, slice case
+- Recipe card with "guess" tags for inferred recipes
+
+## Phase 3: Customers and days ✅
+- Counter customers (generic low-poly people) for take-out pies and slices
+- Dining-room tickets on the ticket rail
+- Patience, scoring (stars), pay + tips, end-of-day summary
+- Unlocking pizzas by day from `pizzas.json`
+
+## Phase 4: Match the real room (needs photos)
+- Rebuild the floor plan and station positions from `reference/` photos
+- Tune colors, counter shape, stool count, signage (MO'NELISA name)
+- Flip recipes from `inferred` to `confirmed` as photos prove them
+
+## Phase 5: Depth
+- Reheating slices in the oven before serving (ask the pizza maker)
+- Rush hours, more customer types, personal 10" pies
+- Sound (oven, slicer, door bell, room tone), settings menu (mouse sensitivity, volume)
+- Tutorial day that walks through the pizza maker's method
+
+## Phase 6: Polish
+- Better low-poly character variety, animations
+- Performance pass for low-end laptops
+- Build + deploy (`npm run build`)
