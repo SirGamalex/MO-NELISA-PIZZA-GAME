@@ -24,7 +24,7 @@
 
 ## Floor plan (from the video)
 
-The room is long and narrow: about 7.8 m wide and 14.6 m deep. The dining room is through the glass door on the right, about 6.2 m wide. From the way the camera turns, the dining room is on the Bellmore Ave corner side. (This is my reading of the video, not confirmed.)
+The room is long and narrow: about 7.8 m wide and 14.6 m deep. The dining room is through the glass door on the right, about 6.2 m wide. The dining room is on the Bellmore Ave corner side (from the video; Gama confirmed Bellmore Ave is the shop's corner, 2026-12-14).
 
 ```
                  BACK WALL (white subway tile)
@@ -69,7 +69,6 @@ The room is long and narrow: about 7.8 m wide and 14.6 m deep. The dining room i
 - The kitchen behind the pizza counter: where the dough bench, oven, make line and shelf really are, and how many oven decks there are.
 - Where the register really is. The video shows a POS on the back bar, and the game puts it on the bar.
 - Whether the bar returns toward the front window, and how staff get behind it.
-- Which side of the building the dining room is on (the game assumes the Bellmore Ave corner).
 - The dining room (2018 photo only).
 
 ## Changelog
