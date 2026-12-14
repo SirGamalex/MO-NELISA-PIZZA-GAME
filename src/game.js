@@ -36,7 +36,7 @@ export class Game {
     this.audio = new Sfx();
     this.pad = new Pad();
     this.room = buildRoom(this.scene);
-    buildTown(this.scene, this.room.colliders, { x0: DINING.x0 - 0.2, x1: ROOM.maxX + 0.3, frontZ: ROOM.maxZ });
+    buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
     this.player = new Player(this.camera, this.canvas, this.room.colliders);
     this.customers = new Customers(this.scene, this.room.props.fountainSpot);
     this.orders = new Orders(this);
@@ -295,7 +295,7 @@ export class Game {
     this.orders.auto = false;
     this.workers.setStaff([]);
     this.sliceCase.stockStart(START_SLICES);
-    this.camera.position.set(0, 1.65, -3.0);
+    this.camera.position.set(-4.15, 1.65, -3.0);
     this.camera.lookAt(0, 1.2, 0);
     this.mode = 'walk';
     this.paused = false;

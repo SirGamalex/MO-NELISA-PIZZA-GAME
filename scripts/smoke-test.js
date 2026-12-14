@@ -88,7 +88,7 @@ const tut = await page.evaluate(`(async () => { ${helpers}
   try {
   g.mode = 'walk'; g.paused = false;
   if (!g.tutorial) throw new Error('tutorial did not start for a new save');
-  g.camera.position.x += 1.5; await until(() => g.tutorial.order);
+  g.camera.position.z += 1.5; await until(() => g.tutorial.order);
   const o = g.tutorial.order;
   if (!arrive(o)) throw new Error('customer never reached the register'); // they walk in through the front door first
   await enter('register'); st('register').tools()[0].onClick(); await leave();
@@ -150,12 +150,13 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('workers: ' + g.workers.list.map((w) => w.name + '=' + w.role).join(', '));
   // hitboxes: walking straight into a worker is blocked
   const w0 = g.workers.list[0].group.position;
-  g.camera.position.set(w0.x + 0.8, 1.65, w0.z);
-  for (let i = 0; i < 20; i++) g.player.move(-0.05, 0);
-  const bumped = g.camera.position.x - w0.x;
+  w0.set(-4.15, 0, -3.5); // in the aisle behind the bar
+  g.camera.position.set(w0.x, 1.65, w0.z + 0.8);
+  for (let i = 0; i < 20; i++) g.player.move(0, -0.05);
+  const bumped = g.camera.position.z - w0.z;
   log.push('stopped ' + bumped.toFixed(2) + ' m from a worker');
   if (bumped < 0.45 || bumped > 0.6) throw new Error('walked through a worker');
-  g.camera.position.set(0, 1.65, -3.0);
+  g.camera.position.set(-4.15, 1.65, -3.0);
   // the oven worker pulls your pie when it's done and sets it on the shelf; with no cutter they cut it too
   const mine = window.__makeReadyPie(g.orders.menu[0]);
   mine.baked = false; mine.setBake(0.6); g.oven.decks[2] = mine; g.scene.add(mine.group);

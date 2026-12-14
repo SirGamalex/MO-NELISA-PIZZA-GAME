@@ -5,10 +5,14 @@ import { Pie, makeReadyPie } from './pie.js';
 import { KnotTray, evaluateKnots } from './knots.js';
 import { ingredient, pizza, item, isSide, side, makeLineIngredients, finishIngredients, money, orderPrice } from './data.js';
 import { evaluate } from './scoring.js';
-import { COUNTER, BACK } from './room.js';
+import { COUNTER, BACK, SPOT, AISLE_X, KITCHEN_Z } from './room.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const CZ = (COUNTER.z0 + COUNTER.z1) / 2;
+// views: kitchen stations are looked at from the kitchen lane, the pizza counter from behind it,
+// and the bar stations from the aisle behind the bar (looking out toward the customers)
+const S = SPOT;
+const barView = (z, y = 1.9) => ({ pos: v3(AISLE_X - 0.25, y, z), target: v3(S.register.x, COUNTER.top, z) });
+const pcView = (x) => ({ pos: v3(x, 1.85, S.finish.z - 1.15), target: v3(x, COUNTER.top, S.finish.z) });
 const orderLabel = (o) => (o.type === 'dine' ? 'Dining' : o.type === 'slice' ? 'Slice' : 'Take-out');
 
 export function judge(food, id) {
@@ -82,8 +86,8 @@ class DoughStation extends Station {
   constructor(game) {
     super(game, {
       id: 'dough', name: 'Dough station', carryOnExit: true,
-      pos: v3(-4.6, BACK.top, -4.45), spot: v3(-4.45, BACK.top + 0.03, -4.45),
-      view: { pos: v3(-4.8, 1.85, -3.45), target: v3(-4.8, BACK.top, -4.5) },
+      pos: v3(S.dough.x + 0.1, BACK.top, S.dough.z + 0.1), spot: v3(S.dough.x + 0.2, BACK.top + 0.03, S.dough.z + 0.12),
+      view: { pos: v3(S.dough.x - 0.1, 1.85, KITCHEN_Z - 0.55), target: v3(S.dough.x - 0.1, BACK.top, S.dough.z + 0.05) },
     });
     this.dragging = false;
   }
@@ -289,8 +293,8 @@ class MakeLine extends ToppingStation {
   constructor(game) {
     super(game, {
       id: 'make', name: 'Make line', carryOnExit: true, phase: 'pre',
-      pos: v3(-1, BACK.top, -4.4), spot: v3(-1.0, BACK.top + 0.01, -4.3),
-      view: { pos: v3(-1.0, 1.75, -3.55), target: v3(-1.0, BACK.top, -4.35) },
+      pos: v3(S.make.x, BACK.top, S.make.z + 0.1), spot: v3(S.make.x, BACK.top + 0.01, S.make.z + 0.15),
+      view: { pos: v3(S.make.x, 1.75, S.make.z + 1.0), target: v3(S.make.x, BACK.top, S.make.z + 0.1) },
     });
   }
   canEnter() {
@@ -316,8 +320,8 @@ class FinishStation extends ToppingStation {
   constructor(game) {
     super(game, {
       id: 'finish', name: 'Finish & cut counter', carryOnExit: true, phase: 'post',
-      pos: v3(0, COUNTER.top, CZ), spot: v3(0, COUNTER.top + 0.01, CZ - 0.02),
-      view: { pos: v3(0, 1.85, -2.8), target: v3(0, COUNTER.top, CZ) },
+      pos: v3(S.finish.x, COUNTER.top, S.finish.z), spot: v3(S.finish.x, COUNTER.top + 0.01, S.finish.z - 0.02),
+      view: pcView(S.finish.x),
     });
     const m = new THREE.LineBasicMaterial({ color: '#ffffff' });
     this.preview = new THREE.Line(new THREE.BufferGeometry().setFromPoints([v3(0, 0, 0), v3(0, 0, 0)]), m);
@@ -401,8 +405,8 @@ class CuttingBoard extends FinishStation {
     super(game);
     Object.assign(this, {
       id: 'cut', name: 'Cutting board', cutOnly: true,
-      pos: new THREE.Vector3(1.2, COUNTER.top, CZ), spot: new THREE.Vector3(1.2, COUNTER.top + 0.03, CZ),
-      view: { pos: new THREE.Vector3(1.2, 1.85, -2.8), target: new THREE.Vector3(1.2, COUNTER.top, CZ) },
+      pos: v3(S.cut.x, COUNTER.top, S.cut.z), spot: v3(S.cut.x, COUNTER.top + 0.03, S.cut.z),
+      view: pcView(S.cut.x),
     });
     this.selected = 'wheel';
   }
@@ -416,8 +420,8 @@ class CuttingBoard extends FinishStation {
 class Shelf extends Station {
   constructor(game) {
     super(game, {
-      id: 'shelf', name: 'Landing shelf', pos: v3(1.35, BACK.top + 0.25, -4.5),
-      view: { pos: v3(1.35, 1.75, -3.35), target: v3(1.35, BACK.top + 0.2, -4.55) },
+      id: 'shelf', name: 'Landing shelf', pos: v3(S.shelf.x, BACK.top + 0.25, S.shelf.z),
+      view: { pos: v3(S.shelf.x, 1.75, S.shelf.z + 1.15), target: v3(S.shelf.x, BACK.top + 0.2, S.shelf.z - 0.05) },
     });
     this.slots = [null, null, null, null];
   }
@@ -479,8 +483,8 @@ class Shelf extends Station {
 class OvenStation extends Station {
   constructor(game) {
     super(game, {
-      id: 'oven', name: 'Oven', pos: v3(3.3, 0.9, -3.9),
-      view: { pos: v3(3.3, 1.45, -2.5), target: v3(3.3, 0.85, -3.9) },
+      id: 'oven', name: 'Oven', pos: v3(S.oven.x, 0.9, S.oven.z + 0.6),
+      view: { pos: v3(S.oven.x, 1.45, S.oven.z + 2.0), target: v3(S.oven.x, 0.85, S.oven.z + 0.6) },
     });
     this.decks = [null, null, null];
     const doors = game.room.props.ovenDecks;
@@ -573,8 +577,8 @@ class ServeStation extends Station {
 class Register extends Station {
   constructor(game) {
     super(game, {
-      id: 'register', name: 'Cash register', pos: v3(-3.6, COUNTER.top + 0.2, CZ),
-      view: { pos: v3(-3.6, 1.8, -2.85), target: v3(-3.6, COUNTER.top + 0.15, -1.2) },
+      id: 'register', name: 'Cash register', pos: v3(S.register.x, COUNTER.top + 0.2, S.register.z),
+      view: { pos: v3(AISLE_X - 0.2, 1.8, S.register.z), target: v3(-1.9, COUNTER.top + 0.15, S.register.z) },
     });
     // a sleeve of empty soda cups by the register
     const cups = new THREE.Group();
@@ -584,7 +588,7 @@ class Register extends Station {
       c.position.y = i * 0.025;
       cups.add(c);
     }
-    cups.position.set(-3.15, COUNTER.top + 0.07, CZ + 0.1);
+    cups.position.set(S.register.x + 0.1, COUNTER.top + 0.07, S.register.z + 0.45);
     game.scene.add(cups);
   }
   tools() {
@@ -609,8 +613,8 @@ class Register extends Station {
 class SliceCase extends Station {
   constructor(game) {
     super(game, {
-      id: 'slice', name: 'Slice case', pos: v3(4.6, COUNTER.top + 0.2, CZ),
-      view: { pos: v3(4.6, 1.95, -2.95), target: v3(4.6, COUNTER.top + 0.1, CZ) },
+      id: 'slice', name: 'Slice case', pos: v3(S.slice.x, COUNTER.top + 0.2, S.slice.z),
+      view: { pos: v3(S.slice.x, 1.95, S.slice.z - 1.2), target: v3(S.slice.x, COUNTER.top + 0.1, S.slice.z) },
     });
     this.stock = []; // {pizzaId, slices, quality, stars, pie}
   }
@@ -660,7 +664,7 @@ class SliceCase extends Station {
     g.refreshStationUI();
   }
   layout() {
-    this.stock.forEach((s, i) => s.pie.group.position.set(4.2 + i * 0.4, COUNTER.top + 0.05, CZ));
+    this.stock.forEach((s, i) => s.pie.group.position.set(S.slice.x - 0.4 + i * 0.4, COUNTER.top + 0.05, S.slice.z));
   }
   serve(o, s) {
     const g = this.game;
@@ -683,11 +687,11 @@ class SliceCase extends Station {
 export function createStations(game) {
   const box = new ServeStation(game, {
     id: 'box', name: 'Box station', orderType: 'togo', verb: 'box', verbCap: 'Box it',
-    pos: v3(2.4, COUNTER.top + 0.1, COUNTER.z1 - 0.1), view: { pos: v3(2.4, 1.9, -2.8), target: v3(2.4, COUNTER.top, CZ) },
+    pos: v3(S.box.x, COUNTER.top + 0.1, S.box.z), view: barView(S.box.z),
   });
   const pass = new ServeStation(game, {
     id: 'pass', name: 'Pass (plates for the dining room)', orderType: 'dine', verb: 'plate', verbCap: 'Plate it',
-    pos: v3(-5.6, COUNTER.top + 0.05, COUNTER.z1 - 0.15), view: { pos: v3(-5.5, 1.9, -2.8), target: v3(-5.6, COUNTER.top, CZ) },
+    pos: v3(S.pass.x, COUNTER.top + 0.05, S.pass.z), view: barView(S.pass.z),
   });
   return [new DoughStation(game), new MakeLine(game), new Shelf(game), new OvenStation(game), new FinishStation(game), new CuttingBoard(game), box, pass, new Register(game), new SliceCase(game)];
 }

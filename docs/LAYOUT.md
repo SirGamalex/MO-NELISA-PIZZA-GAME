@@ -1,43 +1,53 @@
 # Layout of the front pizzeria / bar area
 
-**Status: mostly inferred.** No photos of the room are in `reference/` yet. The look comes from the art list in the project instructions; the floor plan below is a placeholder guess. Update this file whenever new photos arrive.
+**Status: front room from Gama's walk-through video (2026-12-13, `reference/photos/front-area/video-2026-12-13-*.jpg`).** The video is about 10 seconds long and was taken from the front door. Sizes are estimated from it, and the kitchen behind the pizza counter is only partly visible, so it is still mostly a guess. The dining room is from a 2018 Google photo.
 
-## Look (from the project art list)
+## Look
 
 | Element | In the game now | Source |
 | --- | --- | --- |
-| Counter: speckled grey top on cherry wood | Yes, procedural speckle texture | project art list |
-| White ladder-back stools, black seats | Yes, on the customer side of the counter | project art list |
-| Brown stained concrete floor | Yes | project art list |
-| White tin ceiling tiles | Yes, procedural pattern | project art list |
-| Ceiling fans | Yes, spinning | project art list |
-| Faux red-brick wainscot | Yes, lower part of walls | project art list |
-| White pizza box stacks | Yes, by the box station | project art list |
-| Glass slice case | Yes, on the front counter | project art list |
-| Stainless oven hood with white subway tile | Yes, over the oven on the back wall | project art list |
-| Red awning outside | Yes, over the front windows | project art list |
+| Long bar: speckled grey top on cherry wood, panelled front | Yes, runs down the left side from near the front windows to the pizza counter | video |
+| White ladder-back stools, black seats | Yes, along the bar | video |
+| Back bar: dark wood, glass-door coolers, bottles, red mugs, mirrors, TVs, X wine racks, two coffee machines, glass shelves at the front end | Yes (simplified) | video |
+| White pizza box stacks | Yes, head-high at the kitchen end of the back bar | video |
+| Pizza counter with two glass cases (slices + a taller cold case) | Yes, across the back | video |
+| Stainless oven hood with white subway tile | Yes, behind the pizza counter | video |
+| Brown stained concrete floor, MO'NELISA floor mat | Yes | video |
+| White tin ceiling, recessed lights, steel ceiling fans with dark blades, pendant lights over the bar | Yes | video |
+| Right wall: red brick wainscot with dark cap rail, white upper wall | Yes | video |
+| Two tall tables with wooden stools on the right wall | Yes | video |
+| Two white-framed window openings, black MO'NELISA lettering, Christmas wreath | Yes | video |
+| White glass (French) door to the dining room, chalkboard above | Yes, near the front on the right wall | video |
+| Front corner door, brick half-wall under the front windows, cork board, big soda-bottle bin | Yes | video |
+| Hallway at the back right (restrooms) | A door in the wall past the kitchen gap | video |
+| Soda fountain | On the right wall near the back (Gama's addition, not in the video) | Gama |
 
-## Floor plan (placeholder guess, tightened 2026-12-14)
+## Floor plan (from the video)
 
-Gama said the first version had too much empty space, so the front counter now sits close to the make line and oven, with about 1.8 m of walkway behind it. The room is about 14 m wide and 7.6 m deep, and the dining room is about 8 m by 7.6 m.
+The room is long and narrow: about 7.8 m wide and 14.6 m deep. The dining room is through the glass door on the right, about 6.2 m wide. From the way the camera turns, the dining room is on the Bellmore Ave corner side. (This is my reading of the video, not confirmed.)
 
 ```
-                     BACK WALL (white subway tile behind oven)
-   +------------------------------------------------------------+
-   | [DOUGH]     [MAKE LINE] [SHELF] [OVEN + HOOD]  box stacks   |
-   |        (worker walkway, ~1.8 m)                             |
-   |[PASS]   [REGISTER]  rail  [FINISH][CUT][BOXES]   [SLICE]    |
-   |============ FRONT COUNTER (grey top, cherry) =====|  gap    |
-   |  stool stool stool stool stool stool stool       |         |
-DOOR   customers line up at the register              [SODA]    |
-WAY    and wait along the counter                     fountain  |
-   +----------------------[FRONT DOOR]--windows-----------------+
- DINING ROOM (walkable, to the left)     RED AWNING outside
+                 BACK WALL (white subway tile)
+   +-----------------------------------------------+
+   |[DOUGH] [OVEN + HOOD] [SHELF] [MAKE LINE]       |
+   |      (kitchen lane)                            |
+   |  [FINISH] [CUT] [SLICE CASE][cold] gap |hall door|
+   |B |==== PIZZA COUNTER =================|  wall   |
+   |A |B                                            |
+   |C |A  stools        take-out waits      [SODA]   |   DINING
+   |K |R  [BOXES]                                    |   ROOM
+   |  |   [REGISTER] <- line                [tall tbl]|  (walkable,
+   |B |                                     [window] |   red walls,
+   |A |   stools                            [window] |   10 tables)
+   |R |   [PASS]                            [menus]  |
+   |  |====                           host line  [glass door]
+   |   front gap                                    |
+   +----brick half wall + windows------[FRONT DOOR]-+
+                   RED AWNING / PATIO
 ```
 
-- **Dining room:** through the doorway on the left wall, now walkable. Tables are placeholders.
-- **Behind-counter stations:** dough, make line, landing shelf and oven along the back wall. The pass, cash register, ticket rail, finish counter, cutting board, box station and slice case are along the front counter.
-- **Customer side:** stools, the line at the register, and the soda fountain on the right wall.
+- **Staff:** the aisle behind the bar (box station, register, pass), and the kitchen behind the pizza counter. You get out to the customer side around the front end of the bar, or through the gap at the right end of the pizza counter.
+- **Customers:** come in the front corner door. They line up at the register along the bar and wait for take-out in two rows facing it. Slice customers wait at the pizza counter. Diners wait by the glass door to be seated.
 
 ## Outside (from Google Street View of 28 Lido Blvd, reference only, not used as textures)
 
@@ -55,11 +65,16 @@ WAY    and wait along the counter                     fountain  |
 
 ## What's still a guess
 
-- The whole floor plan: which wall has the oven, where the slice case and register are, where the dining-room doorway is, counter length and shape.
-- Number of stools, number of oven decks, size of the room.
-- Wall and trim colors above the wainscot.
+- Exact sizes (room width and depth, bar length).
+- The kitchen behind the pizza counter: where the dough bench, oven, make line and shelf really are, and how many oven decks there are.
+- Where the register really is. The video shows a POS on the back bar, and the game puts it on the bar.
+- Whether the bar returns toward the front window, and how staff get behind it.
+- Which side of the building the dining room is on (the game assumes the Bellmore Ave corner).
+- The dining room (2018 photo only).
 
 ## Changelog
+
+- 2026-12-14: rebuilt the front room from Gama's video. It is now long and narrow, with the bar on the left, the pizza counter and kitchen at the back, a brick wall with tall tables on the right, and the glass door to the dining room. The dining room moved to the corner side and got red walls and black ladder-back chairs.
 
 - 2026-12-14: matched the outside to Street View (corner on Bellmore Ave, wrapped patio and awning, neighbours, poles, parked cars); added a host stand with menus.
 - 2026-12-14: added the real front door, storefront, awning, patio with outdoor tables, street lights, and daylight that follows real sunset times.

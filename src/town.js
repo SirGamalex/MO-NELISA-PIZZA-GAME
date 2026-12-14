@@ -12,10 +12,11 @@ export const TOWN = {
   south: 271, // Beach St
 };
 // north-south streets south of Lido Blvd (x), and which ones also run north to Bayside Dr
+const BELLMORE_X = 15; // just past the patio on the dining-room corner
 const SOUTH_STREETS = [
   { name: 'Parkside Dr', x: TOWN.west, north: true },
   { name: 'Baldwin Ave', x: -33 },
-  { name: 'Bellmore Ave', x: 13.5, north: true }, // runs right past the shop's east side (Street View)
+  { name: 'Bellmore Ave', x: BELLMORE_X, north: true }, // runs right past the shop's east side (Street View)
   { name: 'Cedarhurst Ave', x: 44 },
   { name: 'Freeport Ave', x: TOWN.east, north: true },
 ];
@@ -99,7 +100,7 @@ export function buildTown(scene, colliders, shop) {
     plane(TOWN.east - TOWN.west + ROAD_W, ROAD_W, asphalt, (TOWN.east + TOWN.west) / 2, -0.035, z, town);
     streetSign(name, TOWN.west + ROAD_W, z - ROAD_W / 2 - 0.8, town);
   }
-  streetSign('Lido Blvd', 10, shop.frontZ + 4.2, town);
+  streetSign('Lido Blvd', 10.6, shop.frontZ + 4.2, town);
 
   // buildings: instanced boxes (bodies) + pyramid roofs, each with a collider
   const bodies = [], roofs = [];
@@ -138,7 +139,7 @@ export function buildTown(scene, colliders, shop) {
   }
   for (let x = TOWN.west + ROAD_W / 2 + 1; x + 10 <= xr; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
   // east, across Bellmore Ave: a low brick building with white-trimmed shopfronts, then more shops
-  const bx = 13.5 + ROAD_W / 2 + 0.5;
+  const bx = BELLMORE_X + ROAD_W / 2 + 0.5;
   addBuilding(bx, bx + 16, shop.frontZ - 10, shop.frontZ, 3.4, '#9a4a36', false);
   for (let x = bx + 16.5; x + 10 <= TOWN.east - ROAD_W / 2 - 1; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
   // behind the shops, houses up to Bayside Dr

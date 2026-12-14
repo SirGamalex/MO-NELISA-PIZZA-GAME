@@ -14,7 +14,7 @@ export class Player {
     this.keys = new Set();
     this.enabled = true;
     this.velocity = new THREE.Vector3();
-    camera.position.set(0, EYE, -3.0);
+    camera.position.set(-4.15, EYE, -3.0); // behind the bar
     camera.lookAt(0, 1.2, 0);
     this.padSpeed = 1;
     this.bodies = () => []; // positions of people you can't walk through

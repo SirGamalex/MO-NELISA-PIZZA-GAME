@@ -7,11 +7,12 @@
 //   server:   seats dining-room customers and brings their food to the table
 //   any:      does whatever needs doing
 // When no one has the job for the next step, the worker keeps going with it, so orders never get stuck.
-// Pay: $10 a day, +$2.50 for every day after day 1. Max 5 people working, counting you.
+// Pay: $10 a day, +$2.50 for every day after day 1. Max 10 people working, counting you.
 import * as THREE from 'three';
 import { pizza, item, isSide } from './data.js';
 import { makeReadyPie, autoCut } from './pie.js';
-import { HOST_SPOT, MENU_STAND, stepNpc, routeTo, routeBack } from './customers.js';
+import { HOST_SPOT, MENU_STAND, WAITER_IDLE, DINING_ENTRY, DINING_EXIT, stepNpc, routeTo, routeBack } from './customers.js';
+import { SPOT, AISLE_X, KITCHEN_Z, BAR, PIZZA_COUNTER } from './room.js';
 import { workerType } from './talk.js';
 
 export const MAX_STAFF = 10; // including the player (Gama: 10 max)
@@ -29,12 +30,28 @@ export const roleName = (id) => ROLES.find((r) => r.id === id)?.name ?? id;
 
 export const NAMES = ['Sal', 'Gina', 'Marco', 'Tess', 'Rudy', 'Nina', 'Leo', 'Bea', 'Vinny', 'Dot'];
 const SHIRTS = ['#b3201c', '#2f5d8a', '#3f7a4a', '#6b4c9a', '#d6a228', '#1f7a7a', '#e07b39', '#444b55', '#8a2f3c', '#5a6a7a'];
-const WALK_Z = -3.1;
-const GAP_X = -6.6; // walk-through at the left end of the counter, by the dining room
+// Where workers stand. Staff areas: the aisle behind the bar (x = AISLE_X) and the kitchen lane
+// (z = KITCHEN_Z). Ways out to the customer side: around the front end of the bar, or through the
+// gap at the east end of the pizza counter.
+const KSTAND = SPOT.dough.z + 1.05; // in front of the back-wall stations
+const PSTAND = PIZZA_COUNTER.z0 - 0.55; // behind the pizza counter
 const SPOTS = {
-  dough: [-4.6, -3.6], make: [-1, -3.6], oven: [3.3, -3.4], finish: [0, -2.75], cut: [1.2, -2.75],
-  box: [2.4, -2.75], pass: [-5.6, -2.75], register: [-3.6, -2.75], slice: [4.6, -2.75], shelf: [1.35, -3.6],
+  dough: [SPOT.dough.x + 0.1, KSTAND], make: [SPOT.make.x, KSTAND], oven: [SPOT.oven.x, KSTAND + 0.2], shelf: [SPOT.shelf.x, KSTAND],
+  finish: [SPOT.finish.x, PSTAND], cut: [SPOT.cut.x, PSTAND], slice: [SPOT.slice.x, PSTAND],
+  box: [AISLE_X, SPOT.box.z], register: [AISLE_X, SPOT.register.z], pass: [AISLE_X, SPOT.pass.z],
 };
+const FRONT_GAP = { inner: [AISLE_X, BAR.z1 + 0.75], outer: [BAR.x1 + 0.5, BAR.z1 + 1.0] };
+const BACK_GAP = { inner: [PIZZA_COUNTER.x1 + 0.3, KITCHEN_Z], outer: [PIZZA_COUNTER.x1 + 0.3, PIZZA_COUNTER.z1 + 0.35] };
+const inKitchen = (x, z) => z < PIZZA_COUNTER.z0 - 0.1;
+export const behindCounter = (x, z) => inKitchen(x, z) || (x < BAR.x0 && z < BAR.z1 + 0.3);
+const lane = ([x, z]) => (inKitchen(x, z) ? [x, KITCHEN_Z] : [AISLE_X, z]);
+// a path between two staff-side points (aisle <-> kitchen through the corner)
+function staffPath(a, b) {
+  const same = inKitchen(...a) === inKitchen(...b);
+  return same ? [lane(a), lane(b), b] : [lane(a), [AISLE_X, KITCHEN_Z], lane(b), b];
+}
+// which way out to the customer side: the back gap for the back of the room, else the front
+const gapFor = (z) => (z < -4.5 ? BACK_GAP : FRONT_GAP);
 const HOME = { register: 'register', dough: 'dough', line: 'make', oven: 'oven', cutting: 'cut' };
 // production steps: where, how long, and whose job it is
 const STAGES = {
@@ -88,7 +105,7 @@ export class Workers {
     staff.forEach((s, i) => {
       if (!this.list[i]) {
         const group = makeMesh(i);
-        group.position.set(-4.5 + i * 0.9, 0, WALK_Z);
+        group.position.set(AISLE_X, 0, -6.2 + i * 0.65);
         this.game.scene.add(group);
         this.list[i] = { name: NAMES[i % NAMES.length], group, job: null, path: [], wait: 0, t: 0, kind: 'worker', type: workerType(i) };
       }
@@ -141,18 +158,33 @@ export class Workers {
   }
 
   goTo(w, spot) {
-    const [x, z] = SPOTS[spot];
-    const p = w.group.position;
-    // coming back from the customer side? go through the gap by the dining room first
-    const pre = p.z > -2.2 ? [[GAP_X, p.z], [GAP_X, WALK_Z]] : [[p.x, WALK_Z]];
-    this.walk(w, [...pre, [x, WALK_Z], [x, z]]);
+    this.walkStaff(w, SPOTS[spot]);
   }
 
-  // behind the counter -> customer side, through the gap by the dining room
+  // to a point behind the counters, coming back in from the customer side if needed
+  walkStaff(w, to) {
+    const p = w.group.position;
+    if (behindCounter(p.x, p.z)) return this.walk(w, staffPath([p.x, p.z], to));
+    const gap = p.x > DINING_ENTRY[0] ? null : gapFor(p.z);
+    const pre = gap ? [gap.outer, gap.inner] : [DINING_EXIT, FRONT_GAP.outer, FRONT_GAP.inner];
+    const inner = pre[pre.length - 1];
+    this.walk(w, [...pre, ...staffPath(inner, to).slice(1)]);
+  }
+
+  // behind the counter -> customer side, around the bar or through the kitchen gap
   toFloor(w, points) {
     const p = w.group.position;
-    const pre = p.z < -2.2 ? [[p.x, WALK_Z], [GAP_X, WALK_Z], [GAP_X, 0.4]] : [];
-    this.walk(w, [...pre, ...points]);
+    if (!behindCounter(p.x, p.z)) return this.walk(w, points);
+    const gap = gapFor(points[0][1]);
+    this.walk(w, [...staffPath([p.x, p.z], gap.inner), gap.outer, ...points]);
+  }
+
+  // walk up beside someone (behind the counter or out on the floor)
+  walkBeside(w, p) {
+    const me = w.group.position;
+    if (!behindCounter(p.x, p.z)) return this.toFloor(w, [[p.x + (p.x > 1.5 ? -0.6 : 0.6), p.z]]);
+    const spot = inKitchen(p.x, p.z) ? [p.x + (p.x > me.x ? -0.6 : 0.6), p.z] : [p.x, p.z + (p.z > me.z ? -0.6 : 0.6)];
+    this.walkStaff(w, spot);
   }
 
   can(w, role) {
@@ -237,8 +269,8 @@ export class Workers {
     if (j.kind === 'pipe') return this.startStage(w);
     if (j.kind === 'real') return this.startReal(w);
     if (j.kind === 'handoff') return this.startHandoff(w);
-    if (j.kind === 'seat') { this.toFloor(w, [[HOST_SPOT.x + 0.5, HOST_SPOT.z]]); w.wait = 0.5; return; }
-    if (j.kind === 'menu') { this.toFloor(w, [[MENU_STAND[0] + 0.5, MENU_STAND[1]]]); w.wait = 1; return; }
+    if (j.kind === 'seat') { this.toFloor(w, [[HOST_SPOT.x + 0.5, HOST_SPOT.z - 0.4]]); w.wait = 0.5; return; }
+    if (j.kind === 'menu') { this.toFloor(w, [[MENU_STAND[0] - 0.5, MENU_STAND[1]]]); w.wait = 1; return; }
     if (j.kind === 'deliver') { this.goTo(w, 'pass'); w.wait = 1.5; return; }
     j.stepIndex = 0;
     this.goTo(w, j.steps[0]);
@@ -285,7 +317,7 @@ export class Workers {
       if (!w.job) {
         w.job = this.pickJob(w);
         if (w.job) { w.home = false; this.startJob(w); }
-        else if (w.role === 'server' && p.z < -2.2) this.toFloor(w, [[-6.5, -0.4]]); // waiters stand by the dining room
+        else if (w.role === 'server' && behindCounter(p.x, p.z)) this.toFloor(w, [WAITER_IDLE]); // waiters stand by the dining room
         else if (w.role !== 'server' && w.role !== 'any' && !w.home) { w.home = true; this.goTo(w, HOME[w.role]); } // wait at their station
         continue;
       }
@@ -367,7 +399,7 @@ export class Workers {
           return;
         }
       }
-      this.walk(w, c.table != null ? routeBack(c.table) : [[-6.5, -0.4]]);
+      this.walk(w, c.table != null ? routeBack(c.table) : [WAITER_IDLE]);
       w.job = null;
       return;
     }
@@ -397,7 +429,7 @@ export class Workers {
       if (j.phase === 0) {
         w.group.userData.carry.visible = true;
         if (c && c.state === 'host') g.customers.seat(c);
-        this.toFloor(w, c && c.table != null ? routeTo(c.table) : [[-7.2, 0.35], [-8, -1.2]]);
+        this.toFloor(w, c && c.table != null ? routeTo(c.table) : [DINING_EXIT, DINING_ENTRY]);
         j.phase = 1;
         w.wait = 1;
         return;
@@ -405,7 +437,7 @@ export class Workers {
       o.awaitingDelivery = false;
       if (c) g.customers.leave(c, true); // starts eating
       w.group.userData.carry.visible = false;
-      this.walk(w, c && c.table != null ? routeBack(c.table) : [[-7.2, 0.35], [-6.5, -0.4]]);
+      this.walk(w, c && c.table != null ? routeBack(c.table) : [DINING_ENTRY, DINING_EXIT, WAITER_IDLE]);
       w.job = null;
       return;
     }
@@ -521,7 +553,7 @@ export class Workers {
       // waiter: carry it straight to the table
       if (o.customer?.state === 'host') this.game.customers.seat(o.customer);
       const c = o.customer;
-      this.toFloor(w, c && c.table != null ? routeTo(c.table) : [[-7.2, 0.35], [-8, -1.2]]);
+      this.toFloor(w, c && c.table != null ? routeTo(c.table) : [DINING_EXIT, DINING_ENTRY]);
       j.toTable = true;
       w.wait = 1;
       return;
@@ -562,7 +594,7 @@ export class Workers {
     } else if (j.stage === 'serve') {
       this.serveReal(w, f, j.order2, j.toTable);
       w.job = null;
-      if (j.toTable) this.walk(w, j.order2?.customer?.table != null ? routeBack(j.order2.customer.table) : [[-7.2, 0.35], [-6.5, -0.4]]);
+      if (j.toTable) this.walk(w, j.order2?.customer?.table != null ? routeBack(j.order2.customer.table) : [DINING_ENTRY, DINING_EXIT, WAITER_IDLE]);
       return;
     }
     this.passOn(w, f);
@@ -615,8 +647,7 @@ export class Workers {
       to.reserved = true;
       const p = to.group.position;
       // walk up next to them (behind the counter or out on the floor)
-      if (p.z > -2.2) this.toFloor(w, [[p.x + 0.6, p.z]]);
-      else this.walk(w, [[w.group.position.x, WALK_Z], [p.x + (p.x > w.group.position.x ? -0.6 : 0.6), WALK_Z]]);
+      this.walkBeside(w, p);
       w.wait = 0.4;
     } else {
       w.wait = 0.5; // they're busy: wait a moment and look again
@@ -634,8 +665,7 @@ export class Workers {
     const to = j.to;
     const p = to.group.position;
     if (p.distanceTo(w.group.position) > 1.0) { // they moved: catch up
-      if (p.z > -2.2) this.toFloor(w, [[p.x + 0.6, p.z]]);
-      else this.walk(w, [[w.group.position.x, WALK_Z], [p.x + (p.x > w.group.position.x ? -0.6 : 0.6), WALK_Z]]);
+      this.walkBeside(w, p);
       w.wait = 0.3;
       return;
     }

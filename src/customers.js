@@ -1,6 +1,6 @@
 // Generic, made-up low-poly customers (never real staff or real people).
 import * as THREE from 'three';
-import { ROOM, COUNTER, OUTDOOR_TABLES } from './room.js';
+import { ROOM, BAR, PIZZA_COUNTER, SPOT, OUTDOOR_TABLES, DINING_TABLES, DINING_AISLE_X, MENU_STAND_POS } from './room.js';
 
 const SKIN = ['#f1d3b6', '#d9a77c', '#b07a52', '#7d5236', '#4f3323', '#f6dcc6'];
 const SHIRT = ['#2f5d8a', '#8a2f3c', '#3f7a4a', '#d6a228', '#6b4c9a', '#e07b39', '#444b55', '#c9d3dc', '#1f7a7a'];
@@ -70,19 +70,21 @@ const pick = (a) => a[(Math.random() * a.length) | 0];
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 
 export const DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ - 0.4);
-// places to wait for food along the front counter (two rows, so nobody stands inside anybody)
+// places to wait for take-out food, in two rows facing the bar (so nobody stands inside anybody)
 const SLOTS = [];
-for (const row of [0, 0.65]) for (let x = -2.2; x <= 3.4; x += 0.65) SLOTS.push({ x: +x.toFixed(2), row });
-export const SLICE_SPOT = 4.6;
-export const REGISTER_X = -3.6;
-const WAIT_Z = COUNTER.z1 + 1.1;
-// dining room: diners wait by the doorway to be seated (by a waiter if you have one)
-export const HOST_SPOT = new THREE.Vector3(-5.9, 0, 0.5);
-export const MENU_STAND = [-6.5, 1.6]; // host stand with a stack of menus, by the dining-room doorway
-const DOORWAY_PT = new THREE.Vector3(-7.2, 0, 0.35);
+for (const x of [BAR.x1 + 1.45, BAR.x1 + 2.1]) for (let z = -6.6; z <= -0.5; z += 0.65) SLOTS.push({ x: +x.toFixed(2), z: +z.toFixed(2), face: -Math.PI / 2 });
+export const SLICE_SPOT = SPOT.slice.x;
+const SLICE_Z = PIZZA_COUNTER.z1 + 0.55;
+// the register line runs from the register toward the front, beside the bar
+const REG = { x: BAR.x1 + 0.55, z: SPOT.register.z };
+// dining room: diners wait just inside the front, by the glass door to the dining room
+export const HOST_SPOT = new THREE.Vector3(1.4, 0, 0.55);
+export const MENU_STAND = MENU_STAND_POS; // host stand with a stack of menus, by the dining-room door
+export const DINING_EXIT = [1.85, 0.3]; // pizzeria side of the dining-room door
+export const DINING_ENTRY = [2.95, 0.3]; // dining-room side of it
+export const WAITER_IDLE = [1.3, -1.9];
 // dining room tables, then the outdoor patio tables (last)
-export const TABLES = [[-9.2, -1.2], [-9.2, 1.2], [-11.8, -1.2], [-11.8, 1.2], [-9.2, -3.6], [-11.8, -3.6], [-14, 0.4], [-14, -2.4],
-  ...OUTDOOR_TABLES.map(([x, z]) => [x, z, 'out'])];
+export const TABLES = [...DINING_TABLES, ...OUTDOOR_TABLES.map(([x, z]) => [x, z, 'out'])];
 const IN_DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ - 0.7); // just inside the front door
 const OUT_DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ + 0.8); // just outside it
 const outdoors = (i) => TABLES[i]?.[2] === 'out';
@@ -93,16 +95,21 @@ const farAway = () => new THREE.Vector3(Math.random() < 0.5 ? -11 : 11, 0, ROOM.
 // walking routes between the customer side of the shop and a table (for waiters)
 export function routeTo(i, who = 'waiter') {
   const [tx, tz] = TABLES[i];
-  if (!outdoors(i)) return [[-7.2, 0.35], [tx + (who === 'waiter' ? 1.2 : 0.7), tz]];
+  if (!outdoors(i)) {
+    // through the glass door, down the centre aisle, along the row, to the chair
+    const sx = tx + (who === 'waiter' ? 1.2 : 0.7);
+    const pts = [DINING_EXIT, DINING_ENTRY, [DINING_AISLE_X, 0.2], [DINING_AISLE_X, tz + 1.2], [sx, tz + 1.2], [sx, tz]];
+    return pts;
+  }
   // along the patio first so nobody cuts through the building corner
   // the walking lane on the patio is between the tables and the fence, so nobody walks through seated guests
   const end = who === 'waiter' ? [tx - 0.55, tz + 0.55] : [tx + 0.55, tz];
   return [[IN_DOOR.x, IN_DOOR.z], [OUT_DOOR.x, OUT_DOOR.z], [OUT_DOOR.x, PATIO_LANE], [end[0], PATIO_LANE], end];
 }
 export function routeBack(i) {
-  if (!outdoors(i)) return [[-7.2, 0.35], [-6.5, -0.4]];
-  const [tx] = TABLES[i];
-  return [[tx - 0.55, PATIO_LANE], [OUT_DOOR.x, PATIO_LANE], [OUT_DOOR.x, OUT_DOOR.z], [IN_DOOR.x, IN_DOOR.z], [-6.5, -0.4]];
+  const [tx, tz] = TABLES[i];
+  if (!outdoors(i)) return [[tx + 1.2, tz + 1.2], [DINING_AISLE_X, tz + 1.2], [DINING_AISLE_X, 0.2], DINING_ENTRY, DINING_EXIT, WAITER_IDLE];
+  return [[tx - 0.55, PATIO_LANE], [OUT_DOOR.x, PATIO_LANE], [OUT_DOOR.x, OUT_DOOR.z], [IN_DOOR.x, IN_DOOR.z], WAITER_IDLE];
 }
 
 export class Customers {
@@ -143,7 +150,7 @@ export class Customers {
 
   // diners waiting to be seated line up by the doorway
   layoutHost() {
-    this.list.filter((c) => c.state === 'host').forEach((c, i) => c.target.set(HOST_SPOT.x + i * 0.6, 0, HOST_SPOT.z));
+    this.list.filter((c) => c.state === 'host').forEach((c, i) => c.target.set(HOST_SPOT.x - i * 0.6, 0, HOST_SPOT.z));
   }
 
   // walk a diner (and their waiter, if any) to a table
@@ -207,7 +214,7 @@ export class Customers {
   // customers line up at the register until they are rung up
   layoutQueue() {
     const q = this.list.filter((c) => c.state === 'queue');
-    q.forEach((c, i) => c.target.set(REGISTER_X + i * 0.15, 0, WAIT_Z - 0.35 + i * 0.75));
+    q.forEach((c, i) => c.target.set(REG.x + Math.min(i, 4) * 0.08, 0, REG.z + i * 0.72));
   }
 
   // after paying, go wait by the counter (or by the slice case)
@@ -220,17 +227,18 @@ export class Customers {
       return;
     }
     c.state = 'walking_in';
-    const slot = c.order.type === 'slice' ? { x: SLICE_SPOT + (this.list.filter((x) => x.slotX === SLICE_SPOT && x !== c && x.state !== 'leaving').length % 3) * 0.55 - 0.55, row: 0 } : this.freeSlot();
+    const slot = c.order.type === 'slice' ? { x: SLICE_SPOT + (this.list.filter((x) => x.slotX === SLICE_SPOT && x !== c && x.state !== 'leaving').length % 3) * 0.55 - 0.55, z: SLICE_Z, face: Math.PI } : this.freeSlot();
     c.slotX = c.order.type === 'slice' ? SLICE_SPOT : slot.x;
     c.slot = slot;
-    c.target.set(slot.x, 0, WAIT_Z + slot.row);
+    c.target.set(slot.x, 0, slot.z);
     this.layoutQueue();
   }
 
   freeSlot() {
     const taken = this.list.filter((c) => c.state !== 'leaving' && c.slot).map((c) => c.slot);
     const free = SLOTS.filter((s) => !taken.includes(s));
-    return free.length ? pick(free) : { x: pick(SLOTS).x, row: 1.3 }; // packed: stand further back
+    const s = pick(SLOTS);
+    return free.length ? pick(free) : { x: s.x + 0.65, z: s.z, face: s.face }; // packed: stand further back
   }
 
   leave(c, happy) {
@@ -265,7 +273,12 @@ export class Customers {
       this.tablesTaken.delete(c.table);
       c.plate?.removeFromParent();
       if (outdoors(c.table)) { c.target = new THREE.Vector3(TABLES[c.table][0] + 0.55, 0, PATIO_LANE); c.path = [new THREE.Vector3(1.73, 0, PATIO_LANE), GATE.clone().setX(1.73), farAway()]; }
-      else { c.target = DOORWAY_PT.clone(); c.path = [HOST_SPOT.clone(), ...out]; }
+      else {
+        const [tx, tz] = TABLES[c.table];
+        const back = [[tx + 0.7, tz + 1.2], [DINING_AISLE_X, tz + 1.2], [DINING_AISLE_X, 0.2], DINING_ENTRY, DINING_EXIT, [1.73, 1.2]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+        c.target = back.shift();
+        c.path = [...back, ...out];
+      }
     } else if (c.wasEntering) {
       c.target = GATE.clone().setX(1.73);
       c.path = [farAway()];
@@ -330,7 +343,8 @@ export class Customers {
         this.list.splice(this.list.indexOf(c), 1);
         continue;
       }
-      if (c.state === 'waiting' || (c.state === 'queue' && !walking)) c.group.rotation.y = Math.PI; // face the counter
+      if (c.state === 'waiting') c.group.rotation.y = c.slot?.face ?? Math.PI; // face the counter
+      if (c.state === 'queue' && !walking) c.group.rotation.y = -Math.PI / 2; // face the register
       if ((c.state === 'seated' || c.state === 'eating') && !walking) c.group.rotation.y = -Math.PI / 2; // face the table
       // menus: a waiter hands them one (or they grab one themselves if nobody's waiting tables)
       if (c.state === 'seated' && c.order.status === 'seating') {
