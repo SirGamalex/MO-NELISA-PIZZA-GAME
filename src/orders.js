@@ -184,7 +184,7 @@ export class Orders {
   }
 
   // pay: money for this order now (dining room pays on delivery), tip: extra
-  complete(o, pay, tip, stars) {
+  complete(o, pay, tip, stars, delivered = false) {
     o.status = 'done';
     this.stats.served++;
     this.stats.earned += pay;
@@ -194,7 +194,7 @@ export class Orders {
     else if (pizza(o.pizzaId)) this.stats.pies++;
     else this.stats.knots++;
     // with a waiter on, dining-room food waits at the pass until they carry it to the table
-    if (o.type === 'dine' && o.customer && stars > 0 && this.game.workers.list.some((w) => w.role === 'server')) o.awaitingDelivery = true;
+    if (o.type === 'dine' && o.customer && stars > 0 && !delivered && this.game.workers.list.some((w) => w.role === 'server')) o.awaitingDelivery = true;
     else if (o.customer) this.game.customers.leave(o.customer, stars > 0);
     this.removeTicket(o);
   }

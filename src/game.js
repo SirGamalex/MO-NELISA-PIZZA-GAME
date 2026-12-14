@@ -91,7 +91,7 @@ export class Game {
   }
 
   piesInPlay() {
-    return [this.held, ...this.stations.map((s) => s.pie), ...this.oven.decks, ...this.shelf.slots].filter(Boolean);
+    return [this.held, ...this.stations.map((s) => s.pie), ...this.oven.decks, ...this.shelf.slots, ...this.workers.foods(), ...(this.looseFood || [])].filter(Boolean);
   }
 
   setHeld(pie) {
@@ -172,6 +172,9 @@ export class Game {
   }
 
   // ---------- staff ----------
+  // your own job (all 5 people, you included, get one)
+  get myRole() { return this.save.myRole || 'any'; }
+
   get staff() {
     if (!Array.isArray(this.save.staff)) this.save.staff = Array.from({ length: this.save.workers || 0 }, () => ({ role: 'any' }));
     return this.save.staff;
@@ -181,16 +184,25 @@ export class Game {
     const staff = this.staff;
     const n = staff.length;
     const day = this.save.day;
+    const me = `<div class="staff-worker"><span><b>${this.hud.esc(this.save.name || 'You')}</b> (you)</span>
+      <button class="small staff-me" title="Click to change your job">${roleName(this.myRole)} ▸</button>
+      <small>${this.myRole === 'any' ? 'you do whatever needs doing' : 'workers on "Any job" leave this to you'}</small></div>`;
     const rows = staff.map((s, i) => `<div class="staff-worker"><span>${NAMES[i % NAMES.length]}</span>
       <button class="small staff-role" data-i="${i}" title="Click to change job">${roleName(s.role)} ▸</button>
       <small class="staff-doing" data-i="${i}"></small></div>`).join('');
     const html = `<div class="staff-row"><span>Workers: <b>${n}</b> of ${MAX_STAFF - 1} <small>(${MAX_STAFF} people max, counting you)</small><br><small>${money(wageFor(day))} each for day ${day} (+$2.50 every day)</small></span>
       <span><button class="small staff-minus" ${n <= 0 ? 'disabled' : ''}>Let one go</button> <button class="small staff-plus" ${n >= MAX_STAFF - 1 ? 'disabled' : ''}>Hire</button></span></div>
-      ${n ? `<div class="staff-jobs"><small>Click a job to change it. Waiters seat the dining room and bring food to the tables.</small>${rows}</div>` : ''}`;
+      <div class="staff-jobs"><small>Everyone working gets a job, you included (${n + 1} of ${MAX_STAFF}). Click a job to change it. Two people can share a job. Waiters seat the dining room and bring food to the tables.</small>${me}${rows}</div>`;
     for (const el of document.querySelectorAll('.staff')) {
       el.innerHTML = html;
       el.querySelector('.staff-minus').onclick = () => this.setStaff(staff.slice(0, -1));
       el.querySelector('.staff-plus').onclick = () => this.setStaff([...staff, { role: this.suggestRole(staff) }]);
+      el.querySelector('.staff-me').onclick = () => {
+        const k = ROLES.findIndex((r) => r.id === this.myRole);
+        this.save.myRole = ROLES[(k + 1) % ROLES.length].id;
+        this.persist();
+        this.renderStaff();
+      };
       for (const sel of el.querySelectorAll('.staff-role')) {
         sel.onclick = () => {
           const next = staff.map((s) => ({ ...s }));
@@ -279,6 +291,7 @@ export class Game {
     for (const s of this.stations) s.pie = null;
     this.oven.decks.fill(null);
     this.shelf.slots.fill(null);
+    this.looseFood = [];
     for (const s of this.sliceCase.stock) s.pie.dispose();
     this.sliceCase.stock = [];
     this.customers.clear();
@@ -353,6 +366,47 @@ export class Game {
     this.hud.toast(`${name} ${order.type === 'dine' ? 'plated' : 'boxed'} ${item(order.pizzaId).name}.`, 'good');
   }
 
+  // a worker served real food (handed down the line): judged like yours
+  serveFood(food, order, name, toTable) {
+    const wantKnots = isSide(order.pizzaId);
+    const res = wantKnots !== (food.kind === 'knots') ? { quality: 0, stars: 0 } : judge(food, order.pizzaId);
+    food.dispose();
+    const it = item(order.pizzaId);
+    if (res.stars === 0) {
+      this.hud.toast(`${name} served #${order.id}, but they sent it back. Make it again!`, 'bad');
+      return;
+    }
+    const { pay, tip } = this.payFor(order, res);
+    this.orders.complete(order, pay, tip, res.stars, toTable);
+    this.addMoney(pay + tip);
+    this.audio.cash();
+    const how = toTable ? 'brought it to the table' : order.type === 'dine' ? 'plated it' : 'boxed it';
+    this.hud.toast(`${name} ${how}: ${it.name}, ${'★'.repeat(res.stars)} (${money(pay + tip)})`, 'good');
+  }
+
+  // the worker you're looking at, close enough to hand something to
+  findWorker() {
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    let best = null, bestAng = 0.45;
+    for (const w of this.workers.list) {
+      const to = w.group.position.clone().setY(1.2).sub(this.camera.position);
+      if (Math.hypot(to.x, to.z) > 1.8) continue;
+      const ang = dir.angleTo(to.normalize());
+      if (ang < bestAng) { bestAng = ang; best = w; }
+    }
+    this._workerAng = bestAng;
+    return best;
+  }
+
+  handTo(w) {
+    const food = this.held;
+    if (!food || !w) return;
+    this.setHeld(null);
+    this.workers.receive(w, food);
+    this.audio?.thud();
+  }
+
   // ---------- stations ----------
   findFocus() {
     const cam = this.camera;
@@ -366,6 +420,7 @@ export class Game {
       const ang = dir.angleTo(to.normalize());
       if (ang < bestAng) { bestAng = ang; best = s; }
     }
+    this._stationAng = bestAng;
     return best;
   }
 
@@ -466,7 +521,8 @@ export class Game {
       }
       if (e.code === 'Enter' && this.tutorial?.isFinal) { this.endTutorial(true); return; }
       if (this.mode === 'walk' && this.player.locked) {
-        if (e.code === 'KeyE' && this.focus) this.enterStation(this.focus);
+        if (e.code === 'KeyE' && this.focusWorker) this.handTo(this.focusWorker);
+        else if (e.code === 'KeyE' && this.focus) this.enterStation(this.focus);
         if (e.code === 'KeyQ') this.trash();
       }
     });
@@ -557,7 +613,8 @@ export class Game {
 
     if (this.mode === 'walk') {
       if (this.paused) this.pause(false);
-      if (p.pressed(BTN.A) && this.focus) this.enterStation(this.focus);
+      if (p.pressed(BTN.A) && this.focusWorker) this.handTo(this.focusWorker);
+      else if (p.pressed(BTN.A) && this.focus) this.enterStation(this.focus);
       if (p.pressed(BTN.X)) this.trash();
       if (p.pressed(BTN.START)) {
         if (this.tutorial?.isFinal) this.endTutorial(true);
@@ -627,9 +684,12 @@ export class Game {
 
     if (live) {
       this.focus = this.findFocus();
+      this.focusWorker = this.held ? this.findWorker() : null;
+      if (this.focusWorker && this.focus && this._stationAng < this._workerAng) this.focusWorker = null; // aiming more at the station
       this.hud.crosshair(true);
       const use = this.pad.active ? 'A' : 'E';
-      this.hud.prompt(this.focus ? `${use}: ${this.focus.name}` : this.held ? `${this.pad.active ? 'X' : 'Q'}: throw away` : '');
+      this.hud.prompt(this.focusWorker ? `${use}: hand it to ${this.focusWorker.name} (${roleName(this.focusWorker.role)})`
+        : this.focus ? `${use}: ${this.focus.name}` : this.held ? `${this.pad.active ? 'X' : 'Q'}: throw away` : '');
     } else if (this.mode !== 'station') {
       this.hud.prompt('');
     }

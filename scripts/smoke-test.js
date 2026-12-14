@@ -149,6 +149,21 @@ const day = await page.evaluate(`(async () => { ${helpers}
   // the oven worker pulls your pie when it's done and sets it on the shelf; with no cutter they cut it too
   const mine = window.__makeReadyPie(g.orders.menu[0]);
   mine.baked = false; mine.setBake(0.6); g.oven.decks[2] = mine; g.scene.add(mine.group);
+  // hand a baked, uncut pie to the dough worker: they pass it on until it's served
+  g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'oven' }, { role: 'server' }]);
+  const handOrder = g.orders.spawn({ type: 'dine', pizzaId: g.orders.menu[1].id });
+  const handed = window.__makeReadyPie(g.orders.menu[1]);
+  handed.cuts = []; handed.orderId = handOrder.id; // the helper cuts it; uncut it to test the cutter step
+  g.setHeld(handed);
+  g.handTo(g.workers.list[1]);
+  if (g.held) throw new Error('could not hand the pie to a worker');
+  const handLog = [];
+  for (let i = 0; i < 400 && handOrder.status === 'open'; i++) {
+    g.orders.update(0.25); g.customers.update(0.25, g.camera); g.workers.update(0.25);
+    for (const w of g.workers.list) { const lab = w.name + ': ' + g.workers.label(w); if (handLog.at(-1) !== lab && w.job?.food === handed) handLog.push(lab); }
+  }
+  log.push('handed pie went: ' + handLog.join(' -> ') + ' | order ' + handOrder.status);
+  if (handOrder.status !== 'done') throw new Error('handed pie was never served');
   g.workedToday = 4;
   let pulled = false, dined = 0;
   for (let i = 0; i < 2000 && g.mode !== 'summary'; i++) {
