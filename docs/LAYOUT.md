@@ -48,7 +48,7 @@ WAY    and wait along the counter                     fountain  |
 
 - +x is east, +z is south; the front door faces south onto Lido Blvd.
 - You can walk from Parkside Dr (west, about 73 m from the shop) to Freeport Ave (east, about 82 m), and from Bayside Dr (north, about 150 m above Lido Blvd) to Beach St (south, about 258 m below it).
-- Gama said "until Parkway": Loop Pkwy is about 300 m west across open land, so the edge is Parkside Dr, the first street with that name. Easy to move if Gama meant Loop Pkwy.
+- West edge is Parkside Dr (Gama confirmed 2026-12-14).
 - Cross streets south of Lido Blvd: Parkside Dr, Baldwin Ave, Bellmore Ave, Cedarhurst Ave, Freeport Ave. Buildings are generic made-up shops (Lido Blvd) and houses.
 
 ## What's still a guess
