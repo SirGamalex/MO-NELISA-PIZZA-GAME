@@ -44,6 +44,13 @@ WAY    and wait along the counter                     fountain  |
 - Confirmed from Street View: single-storey building with a white front; black sign with white "MO'NELISA" letters above a long red awning; under the awning a patio fenced with low red panels, red chairs and tall bistro tables, green shrubs in planters; glass storefront with black frames and a door in the middle; sidewalk, then Lido Blvd. A pink neighbouring shop on the left and a brick building on the right (in the game they are generic, unnamed).
 - Dining room (Google Maps photo from 2018, may be out of date): dark red upper walls, white panelled wainscot, black ladder-back chairs, square tables, ceiling fans, wall sconces, big windows with white shades. Not applied yet.
 
+## Neighbourhood (src/town.js, measured from Google Maps, reference only)
+
+- +x is east, +z is south; the front door faces south onto Lido Blvd.
+- You can walk from Parkside Dr (west, about 73 m from the shop) to Freeport Ave (east, about 82 m), and from Bayside Dr (north, about 150 m above Lido Blvd) to Beach St (south, about 258 m below it).
+- Gama said "until Parkway": Loop Pkwy is about 300 m west across open land, so the edge is Parkside Dr, the first street with that name. Easy to move if Gama meant Loop Pkwy.
+- Cross streets south of Lido Blvd: Parkside Dr, Baldwin Ave, Bellmore Ave, Cedarhurst Ave, Freeport Ave. Buildings are generic made-up shops (Lido Blvd) and houses.
+
 ## What's still a guess
 
 - The whole floor plan: which wall has the oven, where the slice case and register are, where the dining-room doorway is, counter length and shape.

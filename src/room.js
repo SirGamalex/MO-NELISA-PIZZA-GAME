@@ -157,23 +157,21 @@ export function buildRoom(scene) {
   const outside = new THREE.Group();
   outside.position.z = ROOM.maxZ;
   room.add(outside);
-  const walk = new THREE.Mesh(new THREE.PlaneGeometry(30, 4.4), std({ color: '#c9c3b8' }));
-  walk.rotation.x = -Math.PI / 2;
-  walk.position.set(0, 0.0, 2.2);
-  outside.add(walk);
-  box(30, 0.15, 0.2, std({ color: '#d8d2c6' }), 0, 0.02, 4.4, outside); // curb
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(60, 14), std({ color: '#4a4a4c' }));
-  street.rotation.x = -Math.PI / 2;
-  street.position.set(0, -0.1, 11.4);
-  outside.add(street);
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(120, 40), new THREE.MeshBasicMaterial({ color: '#9fd0f2' }));
-  sky.position.set(0, 10, 24);
-  sky.rotation.y = Math.PI;
-  outside.add(sky);
-  props.sky = sky;
-  // neighbours: generic made-up storefronts on each side
-  box(10, 3.6, 6, std({ color: '#d9b8cf' }), -12.1, 1.8, -3, outside);
-  box(10, 3.4, 6, tex('brick') ? brickMat : std({ color: '#8a3a2a' }), 12.1, 1.7, -3, outside);
+  // the sidewalk, street and neighbourhood are built in town.js
+  // outside of the building's other walls and roof (only visible from outside)
+  const shell = std({ color: '#ece8df' });
+  const bx0 = DINING.x0 - 0.15, bx1 = ROOM.maxX + 0.2, bz0 = ROOM.minZ - 0.2, BH = H + 0.9;
+  const face = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), shell); m.position.set(x, y, z); m.rotation.y = ry; room.add(m); };
+  face(bx1 - bx0, BH, (bx0 + bx1) / 2, BH / 2, bz0, Math.PI); // back
+  face(ROOM.maxZ - bz0, BH, bx0, BH / 2, (bz0 + ROOM.maxZ) / 2, -Math.PI / 2); // west
+  face(ROOM.maxZ - bz0, BH, bx1, BH / 2, (bz0 + ROOM.maxZ) / 2, Math.PI / 2); // east
+  const roofTop = new THREE.Mesh(new THREE.PlaneGeometry(bx1 - bx0, ROOM.maxZ - bz0), std({ color: '#8a8a86' }));
+  roofTop.rotation.x = -Math.PI / 2;
+  roofTop.position.set((bx0 + bx1) / 2, BH, (bz0 + ROOM.maxZ) / 2);
+  room.add(roofTop);
+  // dining room's street side: white wall with dark windows
+  box(DINING.x1 - DINING.x0, BH, 0.1, shell, (DINING.x0 + DINING.x1) / 2, BH / 2, ROOM.maxZ + 0.08, room);
+  for (let x = DINING.x0 + 1.2; x < DINING.x1 - 0.8; x += 2.2) box(1.6, 1.5, 0.05, std({ color: '#2b3440' }), x, 1.7, ROOM.maxZ + 0.15, room);
   // the long red awning over the patio
   const awningMat = std({ color: '#c42a22', side: THREE.DoubleSide });
   const awn = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 2.9), awningMat);
@@ -233,10 +231,6 @@ export function buildRoom(scene) {
   patioLight.position.set(0, 2.4, 1.3);
   outside.add(patioLight);
   props.streetLights.push(patioLight);
-  // keep you on the sidewalk
-  colliders.push({ x0: -15, x1: 15, z0: ROOM.maxZ + 4.3, z1: ROOM.maxZ + 5 });
-  colliders.push({ x0: -9.5, x1: -7, z0: ROOM.maxZ, z1: ROOM.maxZ + 5 });
-  colliders.push({ x0: 7, x1: 9.5, z0: ROOM.maxZ, z1: ROOM.maxZ + 5 });
 
   // Back wall sign
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshBasicMaterial({ map: textSignTexture("MO'NELISA", 'Italian Restaurant & Pizzeria') }));

@@ -49,8 +49,8 @@ Build one phase at a time. The game must be playable after every phase. After ea
 ## Phase 5.5: Outside and the neighbourhood (in progress, 2026-12-14)
 - ✅ Real front door, customers walk in from the sidewalk; storefront, black MO'NELISA sign, red awning and fenced patio with outdoor tables (Street View reference)
 - ✅ Daylight follows real sunrise/sunset for Point Lookout on today's date
-- Walkable streets around the shop with generic made-up buildings, bounded by the streets Gama named (Freeport Ave, the parkway, Beach St, the northern street; names came from voice and need checking)
-- Main menu as its own screen; quitting a session returns to it
+- ✅ Walkable streets around the shop with generic made-up buildings, from Parkside Dr to Freeport Ave and Bayside Dr to Beach St
+- ✅ Main menu as its own screen; quitting a session returns to it
 
 ## Phase 8 (later, Gama's ideas, 2026-12-14): Grow the business
 - Buy neighbouring shops and empty storefronts on the main street; customize your restaurant. MO'NELISA stays the starting point and the heart of the game.

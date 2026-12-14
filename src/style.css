@@ -109,3 +109,18 @@ button.small { font-size: 12px; padding: 5px 10px; }
 .staff-worker { display: grid; grid-template-columns: 110px 140px 1fr; gap: 8px; align-items: center; margin-top: 4px; }
 .staff-role { font: inherit; padding: 2px 4px; border-radius: 4px; }
 .staff-doing { color: #6b5a3e; }
+
+/* Main menu: its own full screen, not an overlay on the shop */
+body.in-menu #app, body.in-menu #hud { visibility: hidden; }
+#title, #newgame {
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 2px, transparent 2px 28px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.10) 0 2px, transparent 2px 56px),
+    linear-gradient(160deg, #8e1d16 0%, #5c120d 60%, #2a0806 100%);
+}
+#title .title-panel { width: min(760px, 92vw); max-height: 92vh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.5); border-top: 10px solid #b3201c; }
+#title::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 64px;
+  background: repeating-linear-gradient(90deg, #c42a22 0 60px, #f2f0ea 60px 120px);
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 97% 100%, 94% 70%, 91% 100%, 88% 70%, 85% 100%, 82% 70%, 79% 100%, 76% 70%, 73% 100%, 70% 70%, 67% 100%, 64% 70%, 61% 100%, 58% 70%, 55% 100%, 52% 70%, 49% 100%, 46% 70%, 43% 100%, 40% 70%, 37% 100%, 34% 70%, 31% 100%, 28% 70%, 25% 100%, 22% 70%, 19% 100%, 16% 70%, 13% 100%, 10% 70%, 7% 100%, 4% 70%, 1% 100%, 0 70%);
+}

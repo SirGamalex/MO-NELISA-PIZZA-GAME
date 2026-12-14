@@ -59,6 +59,7 @@ export class Daylight {
     const nearDusk = Math.max(0, 1 - Math.min(Math.abs(mins - sunset), Math.abs(mins - sunrise)) / 35);
     this.color.copy(NIGHT).lerp(DAY, f).lerp(DUSK, nearDusk * 0.6 * (1 - Math.abs(f - 0.5) * 1.2));
     this.scene.background = this.color;
+    this.scene.fog?.color.copy(this.color);
     this.props.sky?.material.color.copy(this.color);
     if (this.props.sun) this.props.sun.intensity = 0.15 + 0.75 * f;
     if (this.props.hemi) this.props.hemi.intensity = 0.65 + 0.45 * f;

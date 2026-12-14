@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { buildRoom } from './room.js';
+import { buildRoom, ROOM, DINING } from './room.js';
 import { Player } from './player.js';
 import { createStations, judge } from './stations.js';
 import { Orders } from './orders.js';
 import { Customers, setTalk } from './customers.js';
 import { Talk } from './talk.js';
+import { buildTown } from './town.js';
 import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
@@ -28,13 +29,14 @@ export class Game {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#9fd0f2');
-    this.camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.03, 80);
+    this.camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.03, 400);
     this.scene.add(this.camera);
 
     this.hud = new Hud();
     this.audio = new Sfx();
     this.pad = new Pad();
     this.room = buildRoom(this.scene);
+    buildTown(this.scene, this.room.colliders, { x0: DINING.x0 - 0.2, x1: ROOM.maxX + 0.3, frontZ: ROOM.maxZ });
     this.player = new Player(this.camera, this.canvas, this.room.colliders);
     this.customers = new Customers(this.scene, this.room.props.fountainSpot);
     this.orders = new Orders(this);
@@ -113,6 +115,7 @@ export class Game {
   // ---------- title / save slots ----------
   showTitle() {
     this.mode = 'title';
+    document.body.classList.add('in-menu'); // the main menu is its own screen, the shop is hidden
     const el = document.getElementById('slots');
     el.innerHTML = '';
     store.listSlots().forEach((s, i) => {
@@ -260,6 +263,7 @@ export class Game {
 
   // ---------- day flow ----------
   startDay() {
+    document.body.classList.remove('in-menu');
     this.hud.show('title', false);
     this.hud.show('summary', false);
     this.endTutorial(false);
@@ -282,6 +286,7 @@ export class Game {
   }
 
   startTutorial() {
+    document.body.classList.remove('in-menu');
     this.hud.show('title', false);
     this.hud.show('summary', false);
     this.clearDay();
