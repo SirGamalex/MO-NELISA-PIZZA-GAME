@@ -48,6 +48,8 @@ const helpers = `
   g.pad.active = true; // headless Chrome has no pointer lock; act like a controller player so nothing auto-pauses
   const V = g.camera.position.constructor;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // wait for a condition instead of a fixed time (slow PCs without a graphics card draw only a few frames a second)
+  const until = async (fn, ms = 15000) => { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > ms) return false; await wait(50); } return true; };
   const st = (id) => g.stations.find((s) => s.id === id);
   const ray = (pie, u, v) => {
     const wp = new V();
@@ -58,8 +60,8 @@ const helpers = `
     g.raycaster.setFromCamera({ x: wp.x, y: wp.y }, g.camera);
     return g.raycaster;
   };
-  const enter = async (id) => { g.enterStation(st(id)); await wait(650); if (g.active?.id !== id) throw new Error('could not enter ' + id); return st(id); };
-  const leave = async () => { g.exitStation(); await wait(650); g.mode = 'walk'; g.paused = false; };
+  const enter = async (id) => { g.enterStation(st(id)); await until(() => g.active?.id === id && !g.tween); if (g.active?.id !== id) throw new Error('could not enter ' + id); return st(id); };
+  const leave = async () => { g.exitStation(); await until(() => g.mode === 'walk' && !g.tween); g.mode = 'walk'; g.paused = false; };
   const stretch = (d, pie) => {
     d.onDown(ray(pie, 0, 0));
     for (let pass = 0; pass < 40 && !pie.stretchDone; pass++) {
@@ -84,7 +86,7 @@ const tut = await page.evaluate(`(async () => { ${helpers}
   try {
   g.mode = 'walk'; g.paused = false;
   if (!g.tutorial) throw new Error('tutorial did not start for a new save');
-  g.camera.position.x += 1.5; await wait(300);
+  g.camera.position.x += 1.5; await until(() => g.tutorial.order);
   const o = g.tutorial.order;
   await enter('register'); st('register').tools()[0].onClick(); await leave();
   log.push('rang up: ' + o.status + ' money ' + g.save.money.toFixed(2));
@@ -98,14 +100,14 @@ const tut = await page.evaluate(`(async () => { ${helpers}
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; cut.onDown(ray(pie, -Math.cos(a) * .95, -Math.sin(a) * .95)); cut.onUp(ray(pie, Math.cos(a) * .95, Math.sin(a) * .95)); }
   log.push('slices on cutting board: ' + pie.slices());
   await leave();
-  await enter('box'); log.push('box tools: ' + st('box').tools().map((t) => t.label).join(' / ') + ' held=' + !!g.held + ' baked=' + g.held?.baked + ' status=' + o.status); const bt = st('box').tools().find((t) => t.label.includes('#' + o.id)); if (!bt) return { log, final: false, orderDone: false }; bt.onClick(); await wait(700); g.mode = 'walk';
+  await enter('box'); log.push('box tools: ' + st('box').tools().map((t) => t.label).join(' / ') + ' held=' + !!g.held + ' baked=' + g.held?.baked + ' status=' + o.status); const bt = st('box').tools().find((t) => t.label.includes('#' + o.id)); if (!bt) return { log, final: false, orderDone: false }; bt.onClick(); await until(() => g.mode === 'walk' && !g.tween); g.mode = 'walk';
   log.push('cheese pie: ' + o.status + ' money ' + g.save.money.toFixed(2));
-  await wait(300);
+  await until(() => g.tutorial.sliceOrder);
   log.push('tutorial step ' + g.tutorial.step + ' mode ' + g.mode + ' paused ' + g.paused);
   const so = g.tutorial.sliceOrder;
   await enter('register'); st('register').tools()[0].onClick(); await leave();
   await enter('slice'); st('slice').tools().find((t) => t.label.startsWith('Serve')).onClick(); await leave();
-  await wait(300);
+  await until(() => g.tutorial.isFinal);
   log.push('slice: ' + so.status + ' final=' + g.tutorial.isFinal);
   return { log, final: g.tutorial.isFinal, orderDone: o.status === 'done' };
   } catch (e) { log.push('ERROR ' + e.stack); return { log, final: false, orderDone: false }; }
