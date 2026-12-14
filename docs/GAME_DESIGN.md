@@ -109,3 +109,17 @@ Planned for later. See `MULTIPLAYER_PLAN.md`.
 ## Kids' drawings
 
 Now and then a kid walks in holding a drawing and asks if it can go on the board (the KIDS' ART cork board by the front door). Look at them and press E (A on a controller) to say yes: it gets pinned up, the parent leaves $2, and the drawing stays on the board in your save. The board shows the newest 12. Ignore the kid for about 45 seconds and they leave a little sad. Up to 3 kids come each day. The drawings are made up (crayon pizzas, the shop, stick people).
+
+## Buying the shops next door
+
+Five buildings near MO'NELISA are empty storefronts you can walk into: the three shops west of MO'NELISA, the brick building across Bellmore Ave and the little white shop across Lido Blvd. Each has a FOR SALE sign inside. Look at it and press E (A) to see the price and what you'd get. Bought shops get the red awning and a MO'NELISA sign, some tables inside, and a perk:
+
+| Shop | Price | Becomes | Perk |
+| --- | --- | --- | --- |
+| Lavender shop next door | $500 | MO'NELISA Gelato | +$1.50 on every pie and knots order (dessert) |
+| Beige shop with umbrellas | $800 | MO'NELISA Cafe | about 10% more customers, +$20 a day |
+| Light blue shop | $1,000 | MO'NELISA Delivery | +$35 a day |
+| White shop across Lido Blvd | $1,200 | MO'NELISA Pizza School | customers wait 20% longer |
+| Brick building across Bellmore | $1,600 | MO'NELISA Catering Hall | +$60 a day |
+
+Prices and perks are my first guesses for balance; tell me if they feel off.

@@ -191,7 +191,8 @@ export class Hud {
       <h2>Day ${day} is done</h2>
       <p>Orders served: <b>${stats.served}</b> (${stats.pies} pies, ${stats.slices} slices, ${stats.knots} knots, ${stats.sodas || 0} sodas) · walked out: <b>${stats.missed}</b></p>
       <p>Sales: <b>${money(stats.earned)}</b> + tips <b>${money(stats.tips)}</b>${stats.wages ? ` − workers <b>${money(stats.wages)}</b>` : ''}</p>
-      <p>Profit today: <b>${money(stats.earned + stats.tips - (stats.wages || 0))}</b>${stats.refunds ? ` <small>(refunds ${money(stats.refunds)})</small>` : ''}</p>
+      ${stats.shops?.length ? `<p>Your other shops: ${stats.shops.map(([n, v]) => `${this.esc(n)} <b>${money(v)}</b>`).join(', ')}</p>` : ''}
+      <p>Profit today: <b>${money(stats.earned + stats.tips - (stats.wages || 0) + (stats.shops || []).reduce((a, [, v]) => a + v, 0))}</b>${stats.refunds ? ` <small>(refunds ${money(stats.refunds)})</small>` : ''}</p>
       <p>Average stars: <b>${stats.served ? (stats.stars / stats.served).toFixed(1) : '0'}</b></p>
       <p>Bank: <b>${money(cash)}</b></p>
       ${unlocked.length ? `<p class="new">New on the menu tomorrow: <b>${unlocked.map((p) => this.esc(p.name)).join(', ')}</b></p>` : ''}`;

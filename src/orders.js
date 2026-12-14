@@ -68,7 +68,7 @@ export class Orders {
           const group = rush ? 1 + Math.floor(Math.random() * (2 + Math.min(2, staff))) : staff >= 2 && Math.random() < 0.3 ? 2 : 1;
           for (let k = 0; k < group && this.active.length < maxOpen; k++) this.spawn();
           const busy = 1 - Math.min(0.35, this.day * 0.04);
-          this.nextSpawn = ((34 + Math.random() * 26) * busy) / (1 + staff * 0.75) / (rush ? 1.8 : 1);
+          this.nextSpawn = ((34 + Math.random() * 26) * busy) / (1 + staff * 0.75) / (rush ? 1.8 : 1) / (this.game.shops?.customerBoost ?? 1);
         }
       }
     }
@@ -119,7 +119,7 @@ export class Orders {
       }
     }
     const counter = type !== 'dine';
-    const patience = opts.patience ?? (counter ? PATIENCE.register : PATIENCE.dine);
+    const patience = opts.patience ?? (counter ? PATIENCE.register : PATIENCE.dine) * (this.game.shops?.patienceBoost ?? 1);
     const soda = type === 'soda' || (counter && (opts.soda ?? Math.random() < 0.25));
     const o = { id: nextOrderId++, type, pizzaId: id, soda, patience, timeLeft: patience, status: counter ? 'register' : 'seating', customer: null, paid: 0 };
     this.list.push(o);
@@ -150,7 +150,7 @@ export class Orders {
     }
     if (o.soda) { this.stats.sodas = (this.stats.sodas || 0) + 1; o.needsCup = true; o.cupT = 0; }
     o.status = 'open';
-    const p = o.patience === Infinity ? Infinity : o.type === 'slice' ? PATIENCE.slice : PATIENCE.togo;
+    const p = o.patience === Infinity ? Infinity : (o.type === 'slice' ? PATIENCE.slice : PATIENCE.togo) * (this.game.shops?.patienceBoost ?? 1);
     o.patience = p;
     o.timeLeft = p;
     this.stats.earned += price;
@@ -236,6 +236,9 @@ export class Orders {
   complete(o, pay, tip, stars, delivered = false) {
     o.status = 'done';
     this.stats.served++;
+    // MO'NELISA Gelato: customers add dessert to pies and knots
+    const dessert = pay > 0 && o.type !== 'slice' && o.type !== 'soda' ? this.game.shops?.dessertBonus ?? 0 : 0;
+    if (dessert) { pay += dessert; this.game.addMoney(dessert); }
     this.stats.earned += pay;
     this.stats.tips += tip;
     this.stats.stars += stars;

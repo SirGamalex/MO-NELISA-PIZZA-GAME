@@ -103,7 +103,7 @@ export function buildTown(scene, colliders, shop) {
   streetSign('Lido Blvd', 10.6, shop.frontZ + 4.2, town);
 
   // buildings: instanced boxes (bodies) + pyramid roofs, each with a collider
-  const bodies = [], roofs = [];
+  const bodies = [], roofs = [], lots = [];
   const addBuilding = (x0, x1, z0, z1, h, color, roof = true) => {
     bodies.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h, color });
     if (roof) roofs.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, y: h });
@@ -117,10 +117,11 @@ export function buildTown(scene, colliders, shop) {
   let i = 0;
   // west of the shop, like Street View: a lavender one-storey shop and a beige one with blue umbrellas
   // out front, then a small light-blue one (all generic, no names)
-  const westRow = [['#d6c3dd', 3.7, true], ['#e6dcb8', 3.9, true], ['#bfd8e6', 3.3, false]];
+  // these three, the brick building and the white shop across the street are for sale (shops.js builds them hollow)
+  const westRow = [['lavender', '#d6c3dd', 3.7, true], ['beige', '#e6dcb8', 3.9, true], ['blue', '#bfd8e6', 3.3, false]];
   let xr = shop.x0 - 0.3;
-  for (const [color, h, umbrellas] of westRow) {
-    addBuilding(xr - 10, xr, shop.frontZ - 12, shop.frontZ, h, color, false);
+  for (const [id, color, h, umbrellas] of westRow) {
+    lots.push({ id, x0: xr - 10, x1: xr, z0: shop.frontZ - 12, z1: shop.frontZ, h, color, face: 'south' });
     if (umbrellas) {
       for (const ux of [xr - 7, xr - 3]) {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 6), std('#dddddd'));
@@ -140,7 +141,7 @@ export function buildTown(scene, colliders, shop) {
   for (let x = TOWN.west + ROAD_W / 2 + 1; x + 10 <= xr; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
   // east, across Bellmore Ave: a low brick building with white-trimmed shopfronts, then more shops
   const bx = BELLMORE_X + ROAD_W / 2 + 0.5;
-  addBuilding(bx, bx + 16, shop.frontZ - 10, shop.frontZ, 3.4, '#9a4a36', false);
+  lots.push({ id: 'brick', x0: bx, x1: bx + 16, z0: shop.frontZ - 10, z1: shop.frontZ, h: 3.4, color: '#9a4a36', face: 'south' });
   for (let x = bx + 16.5; x + 10 <= TOWN.east - ROAD_W / 2 - 1; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
   // behind the shops, houses up to Bayside Dr
   for (let z = shop.frontZ - 26; z > TOWN.north + ROAD_W / 2 + 4; z -= 14) {
@@ -151,7 +152,7 @@ export function buildTown(scene, colliders, shop) {
   }
   // across Lido Blvd from the shop: a small white one-storey shop with a lavender awning and a white fence
   const sz = TOWN.lidoZ + LIDO_W / 2 + 4.5;
-  addBuilding(-6, 1, sz, sz + 7, 3.2, '#f3f1ec', false);
+  lots.push({ id: 'white', x0: -6, x1: 1, z0: sz, z1: sz + 7, h: 3.2, color: '#f3f1ec', face: 'north' });
   const lav = new THREE.Mesh(new THREE.BoxGeometry(7, 0.5, 0.8), std('#8a86c8'));
   lav.position.set(-2.5, 2.8, sz - 0.3);
   town.add(lav);
@@ -233,5 +234,5 @@ export function buildTown(scene, colliders, shop) {
   colliders.push({ x0: TOWN.west - 50, x1: TOWN.east + 50, z0: TOWN.south + pad, z1: TOWN.south + pad + 5 });
 
   scene.fog = new THREE.Fog('#9fd0f2', 60, 230);
-  return town;
+  return { town, lots };
 }

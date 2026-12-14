@@ -184,6 +184,18 @@ const day = await page.evaluate(`(async () => { ${helpers}
   g.kids.accept(kid);
   log.push('kid asked: ' + asked + ', drawings saved: ' + g.save.drawings.length + ', on the board: ' + g.kids.board.children.length);
   if (asked !== 'asking' || g.save.drawings.length !== drawsBefore + 1 || g.kids.board.children.length < 1) throw new Error('kid drawing did not go on the board');
+  // buy the brick building across Bellmore: walk in, look at the FOR SALE sign, buy it
+  const lot = g.shops.lots.find((l) => l.id === 'brick');
+  g.camera.position.set(lot.signPos.x, 1.65, lot.signPos.z + 2.2);
+  g.camera.lookAt(lot.signPos);
+  const seen = g.shops.find();
+  const cash0 = g.save.money;
+  g.save.money = Math.max(g.save.money, 2000);
+  g.shops.open(seen); g.shops.buy();
+  log.push('shop sign seen: ' + (seen && seen.id) + ', owned: ' + g.save.owned.join(',') + ', mode after: ' + g.mode + ', daily shop income: ' + JSON.stringify(g.shops.dailyIncome()));
+  if (!seen || !g.shops.owns('brick') || g.mode !== 'walk') throw new Error('could not buy the shop');
+  g.save.money = cash0;
+  g.camera.position.set(-4.15, 1.65, -3.0);
   g.workedToday = 4;
   let pulled = false, dined = 0, overlaps = 0, steps = 0, menusByWaiter = 0, menuJobs = 0;
   for (let i = 0; i < 2000 && g.mode !== 'summary'; i++) {

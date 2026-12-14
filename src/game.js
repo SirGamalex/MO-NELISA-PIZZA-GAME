@@ -6,6 +6,7 @@ import { Orders } from './orders.js';
 import { Customers, setTalk } from './customers.js';
 import { Talk } from './talk.js';
 import { Kids } from './kids.js';
+import { Shops } from './shops.js';
 import { buildTown } from './town.js';
 import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
@@ -37,7 +38,8 @@ export class Game {
     this.audio = new Sfx();
     this.pad = new Pad();
     this.room = buildRoom(this.scene);
-    buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
+    const { lots } = buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
+    this.lots = lots;
     this.player = new Player(this.camera, this.canvas, this.room.colliders);
     this.customers = new Customers(this.scene, this.room.props.fountainSpot);
     this.orders = new Orders(this);
@@ -48,6 +50,7 @@ export class Game {
     this.workers = new Workers(this);
     this.talk = new Talk();
     this.kids = new Kids(this);
+    this.shops = new Shops(this, this.lots);
     this.daylight = new Daylight(this.scene, this.room.props);
     this.customers.onOrdered = (o) => this.orders.printDine(o);
     setTalk(this.talk);
@@ -331,6 +334,7 @@ export class Game {
     this.sliceCase.stock = [];
     this.customers.clear();
     this.kids.reset();
+    this.shops.refresh();
     this.talk?.clear();
     this.workers.reset();
     this.orders.reset(this.orders.day);
@@ -344,8 +348,11 @@ export class Game {
     const day = this.save.day;
     st.wages = (this.workedToday || 0) * wageFor(day);
     this.addMoney(-st.wages);
+    st.shops = this.shops.dailyIncome();
+    for (const [, n] of st.shops) this.addMoney(n);
     this.save.totalServed += st.served;
-    this.save.bestDay = Math.max(this.save.bestDay, st.earned + st.tips - st.wages);
+    const shopIncome = st.shops.reduce((a, [, n]) => a + n, 0);
+    this.save.bestDay = Math.max(this.save.bestDay, st.earned + st.tips - st.wages + shopIncome);
     const maxDay = Math.max(...PIZZAS.map((p) => p.unlockDay));
     this.save.day = day + 1;
     this.persist();
@@ -558,7 +565,8 @@ export class Game {
       }
       if (e.code === 'Enter' && this.tutorial?.isFinal) { this.endTutorial(true); return; }
       if (this.mode === 'walk' && this.player.locked) {
-        if (e.code === 'KeyE' && this.focusKid) this.kids.accept(this.focusKid);
+        if (e.code === 'KeyE' && this.focusShop) this.shops.open(this.focusShop);
+        else if (e.code === 'KeyE' && this.focusKid) this.kids.accept(this.focusKid);
         else if (e.code === 'KeyE' && this.focusWorker) this.handTo(this.focusWorker);
         else if (e.code === 'KeyE' && this.focus) this.enterStation(this.focus);
         if (e.code === 'KeyQ') this.trash();
@@ -633,6 +641,7 @@ export class Game {
     p.poll();
     if (!p.active) { this.hud.padCursor(false); return; }
 
+    if (this.mode === 'shop' && p.pressed(BTN.B)) { this.shops.close(); return; }
     // menus (title, new game, pause, summary)
     const overlay = [...document.querySelectorAll('.overlay')].find((o) => o.style.display === 'flex');
     if (overlay) {
@@ -651,7 +660,8 @@ export class Game {
 
     if (this.mode === 'walk') {
       if (this.paused) this.pause(false);
-      if (p.pressed(BTN.A) && this.focusKid) this.kids.accept(this.focusKid);
+      if (p.pressed(BTN.A) && this.focusShop) this.shops.open(this.focusShop);
+      else if (p.pressed(BTN.A) && this.focusKid) this.kids.accept(this.focusKid);
       else if (p.pressed(BTN.A) && this.focusWorker) this.handTo(this.focusWorker);
       else if (p.pressed(BTN.A) && this.focus) this.enterStation(this.focus);
       if (p.pressed(BTN.X)) this.trash();
@@ -730,10 +740,12 @@ export class Game {
       this.focus = this.findFocus();
       this.focusWorker = this.held ? this.findWorker() : null;
       this.focusKid = this.focusWorker ? null : this.kids.find();
+      this.focusShop = this.focusWorker || this.focusKid || this.focus ? null : this.shops.find();
       if (this.focusWorker && this.focus && this._stationAng < this._workerAng) this.focusWorker = null; // aiming more at the station
       this.hud.crosshair(true);
       const use = this.pad.active ? 'A' : 'E';
-      this.hud.prompt(this.focusKid ? `${use}: say yes and pin their drawing on the board`
+      this.hud.prompt(this.focusShop ? `${use}: ${this.shops.owns(this.focusShop.id) ? 'look at your shop' : 'this shop is for sale, take a look'}`
+        : this.focusKid ? `${use}: say yes and pin their drawing on the board`
         : this.focusWorker ? `${use}: hand it to ${this.focusWorker.name} (${roleName(this.focusWorker.role)})`
         : this.focus ? `${use}: ${this.focus.name}` : this.held ? `${this.pad.active ? 'X' : 'Q'}: throw away` : '');
     } else if (this.mode !== 'station') {
