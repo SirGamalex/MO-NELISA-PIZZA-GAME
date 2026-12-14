@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import { buildRoom } from './room.js';
 import { Player } from './player.js';
-import { createStations } from './stations.js';
+import { createStations, judge } from './stations.js';
 import { Orders } from './orders.js';
 import { Customers } from './customers.js';
 import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
-import { evaluate } from './scoring.js';
-import { pizza, newOnDay, money, PIZZAS } from './data.js';
+import { Pad, BTN } from './gamepad.js';
+import { Tutorial } from './tutorial.js';
+import { Workers, MAX_STAFF, wageFor } from './workers.js';
+import { item, isSide, newOnDay, money, PIZZAS } from './data.js';
 import * as store from './save.js';
 
 const HOLD_POS = new THREE.Vector3(0.3, -0.45, -0.75);
+const START_SLICES = ['neapolitan', 'pepperoni']; // in the case when the shop opens
 
 export class Game {
   constructor(container) {
@@ -28,27 +31,34 @@ export class Game {
 
     this.hud = new Hud();
     this.audio = new Sfx();
+    this.pad = new Pad();
     this.room = buildRoom(this.scene);
     this.player = new Player(this.camera, this.canvas, this.room.colliders);
-    this.customers = new Customers(this.scene);
+    this.customers = new Customers(this.scene, this.room.props.fountainSpot);
     this.orders = new Orders(this);
     this.stations = createStations(this);
     this.sliceCase = this.stations.find((s) => s.id === 'slice');
     this.oven = this.stations.find((s) => s.id === 'oven');
+    this.shelf = this.stations.find((s) => s.id === 'shelf');
+    this.workers = new Workers(this);
     this.raycaster = new THREE.Raycaster();
 
-    this.save = store.load() || structuredClone(store.DEFAULT_SAVE);
-    this.applySettings();
+    this.slot = null;
+    this.save = store.newSave('');
     this.mode = 'title';
     this.held = null;
     this.active = null;
     this.focus = null;
     this.target = null;
     this.tween = null;
+    this.tutorial = null;
     this.trashArmed = 0;
     this.timer = new THREE.Timer();
     this.timer.connect?.(document);
     this.uiTimer = 0;
+    this.cursor = { x: innerWidth / 2, y: innerHeight / 2, down: false };
+    this.padTool = 0;
+    this.padFocus = 0;
 
     this.bindInput();
     this.showTitle();
@@ -59,14 +69,16 @@ export class Game {
   // ---------- state ----------
   applySettings() {
     this.player.setSensitivity(this.save.settings.sensitivity);
+    this.player.padSpeed = this.save.settings.padSensitivity;
     this.audio.volume = this.save.settings.volume;
-    const s = document.getElementById('opt-sens'), v = document.getElementById('opt-vol');
+    const s = document.getElementById('opt-sens'), v = document.getElementById('opt-vol'), p = document.getElementById('opt-pad');
     if (s) s.value = this.save.settings.sensitivity;
     if (v) v.value = this.save.settings.volume;
+    if (p) p.value = this.save.settings.padSensitivity;
   }
 
   persist() {
-    store.save(this.save);
+    store.saveSlot(this.slot, this.save);
   }
 
   addMoney(n) {
@@ -74,7 +86,7 @@ export class Game {
   }
 
   piesInPlay() {
-    return [this.held, ...this.stations.map((s) => s.pie), ...this.oven.decks].filter(Boolean);
+    return [this.held, ...this.stations.map((s) => s.pie), ...this.oven.decks, ...this.shelf.slots].filter(Boolean);
   }
 
   setHeld(pie) {
@@ -88,38 +100,149 @@ export class Game {
     this.refreshRecipe();
   }
 
-  // ---------- title / day flow ----------
+  // ---------- title / save slots ----------
   showTitle() {
-    const has = this.save.day > 1 || this.save.money > 0;
-    document.getElementById('btn-start').textContent = has ? `Continue: Day ${this.save.day}` : 'Start Day 1';
-    document.getElementById('title-stats').textContent = has ? `Bank ${money(this.save.money)} · ${this.save.totalServed} orders served` : '';
-    document.getElementById('btn-new').style.display = has ? 'inline-block' : 'none';
+    this.mode = 'title';
+    const el = document.getElementById('slots');
+    el.innerHTML = '';
+    store.listSlots().forEach((s, i) => {
+      const card = document.createElement('div');
+      card.className = 'slot';
+      if (s) {
+        card.innerHTML = `<div class="slot-name">${this.hud.esc(s.name)}</div><div class="slot-info">Day ${s.day} · ${money(s.money)} · ${s.totalServed} served${s.workers ? ` · ${s.workers} worker${s.workers > 1 ? 's' : ''}` : ''}</div>`;
+        const play = document.createElement('button');
+        play.className = 'big';
+        play.textContent = `Play Day ${s.day}`;
+        play.onclick = () => this.useSlot(i, s);
+        const del = document.createElement('button');
+        del.textContent = 'Delete';
+        del.className = 'small';
+        del.onclick = () => {
+          if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Click again to delete'; return; }
+          store.wipeSlot(i);
+          this.showTitle();
+        };
+        card.append(play, del);
+      } else {
+        card.innerHTML = `<div class="slot-name empty">Empty save ${i + 1}</div><div class="slot-info">Start a new game</div>`;
+        const b = document.createElement('button');
+        b.textContent = 'New game';
+        b.onclick = () => this.askName(i);
+        card.append(b);
+      }
+      el.appendChild(card);
+    });
     this.hud.show('title', true);
   }
 
+  askName(i) {
+    this.pendingSlot = i;
+    const input = document.getElementById('name-input');
+    input.value = `Player ${i + 1}`;
+    this.hud.show('title', false);
+    this.hud.show('newgame', true);
+    if (!this.pad.active) setTimeout(() => input.select(), 50);
+  }
+
+  createSlot() {
+    const s = store.newSave(document.getElementById('name-input').value);
+    store.saveSlot(this.pendingSlot, s);
+    this.hud.show('newgame', false);
+    this.slot = this.pendingSlot;
+    this.save = s;
+    this.applySettings();
+    this.startTutorial();
+  }
+
+  useSlot(i, s) {
+    this.slot = i;
+    this.save = s;
+    this.applySettings();
+    this.startDay();
+  }
+
+  // ---------- staff ----------
+  renderStaff() {
+    const n = this.save.workers || 0;
+    const day = this.save.day;
+    const html = `<div class="staff-row"><span>Workers: <b>${n}</b> of ${MAX_STAFF - 1} <small>(${MAX_STAFF} people max, counting you)</small><br><small>${money(wageFor(day))} each for day ${day} (+$2.50 every day)</small></span>
+      <span><button class="small staff-minus" ${n <= 0 ? 'disabled' : ''}>Let one go</button> <button class="small staff-plus" ${n >= MAX_STAFF - 1 ? 'disabled' : ''}>Hire</button></span></div>`;
+    for (const el of document.querySelectorAll('.staff')) {
+      el.innerHTML = html;
+      el.querySelector('.staff-minus').onclick = () => this.setWorkers(n - 1);
+      el.querySelector('.staff-plus').onclick = () => this.setWorkers(n + 1);
+    }
+  }
+
+  setWorkers(n) {
+    this.save.workers = Math.max(0, Math.min(MAX_STAFF - 1, n));
+    if (this.mode === 'walk' || this.paused) this.workers.setCount(this.save.workers);
+    this.persist();
+    this.renderStaff();
+  }
+
+  // ---------- day flow ----------
   startDay() {
     this.hud.show('title', false);
     this.hud.show('summary', false);
+    this.endTutorial(false);
     this.clearDay();
+    this.orders.auto = true;
     this.orders.reset(this.save.day);
+    this.sliceCase.stockStart(START_SLICES);
+    this.workers.setCount(this.save.workers || 0);
+    this.workers.reset();
+    this.workedToday = this.save.workers || 0;
     const fresh = newOnDay(this.save.day);
-    if (fresh.length) setTimeout(() => this.hud.toast(`On the menu today: ${fresh.map((p) => p.name).join(', ')}`, 'good'), 600);
+    setTimeout(() => this.hud.toast(`${this.save.name}, the shop is open!${fresh.length ? ` New today: ${fresh.map((p) => p.name).join(', ')}` : ''}`, 'good'), 500);
     this.mode = 'walk';
+    this.paused = false;
     this.audio.ensure();
     this.player.lock();
   }
 
+  startTutorial() {
+    this.hud.show('title', false);
+    this.hud.show('summary', false);
+    this.clearDay();
+    this.orders.reset(1);
+    this.orders.auto = false;
+    this.workers.setCount(0);
+    this.sliceCase.stockStart(START_SLICES);
+    this.camera.position.set(0, 1.65, -3.0);
+    this.camera.lookAt(0, 1.2, 0);
+    this.mode = 'walk';
+    this.paused = false;
+    this.tutorial = new Tutorial(this);
+    this.audio.ensure();
+    this.player.lock();
+  }
+
+  endTutorial(startDay) {
+    if (!this.tutorial) return;
+    this.tutorial.end();
+    this.tutorial = null;
+    if (startDay) {
+      this.save.tutorialDone = true;
+      this.persist();
+      if (this.slot != null) this.startDay();
+      else { this.clearDay(); this.player.unlock(); this.showTitle(); }
+    }
+  }
+
   clearDay() {
+    if (this.active) { this.active = null; this.hud.station(null); }
     for (const p of this.piesInPlay()) p.dispose();
     this.held = null;
     for (const s of this.stations) s.pie = null;
     this.oven.decks.fill(null);
+    this.shelf.slots.fill(null);
     for (const s of this.sliceCase.stock) s.pie.dispose();
     this.sliceCase.stock = [];
-    for (const c of [...this.customers.list]) {
-      this.scene.remove(c.group);
-    }
+    for (const c of [...this.customers.list]) this.scene.remove(c.group);
     this.customers.list = [];
+    this.workers.reset();
+    this.orders.reset(this.orders.day);
     this.refreshRecipe();
   }
 
@@ -127,35 +250,66 @@ export class Game {
     this.mode = 'summary';
     this.player.unlock();
     const st = this.orders.stats;
-    this.save.totalServed += st.served;
-    this.save.bestDay = Math.max(this.save.bestDay, st.earned + st.tips);
     const day = this.save.day;
+    st.wages = (this.workedToday || 0) * wageFor(day);
+    this.addMoney(-st.wages);
+    this.save.totalServed += st.served;
+    this.save.bestDay = Math.max(this.save.bestDay, st.earned + st.tips - st.wages);
     const maxDay = Math.max(...PIZZAS.map((p) => p.unlockDay));
     this.save.day = day + 1;
     this.persist();
     this.hud.summary(day, st, this.save.money, day + 1 <= maxDay ? newOnDay(day + 1) : []);
+    this.renderStaff();
     document.getElementById('btn-next').textContent = `Start Day ${this.save.day}`;
   }
 
   // ---------- serving ----------
-  serve(pie, order) {
-    const pz = pizza(order.pizzaId);
-    const res = evaluate(pie, pz);
+  serve(food, order) {
+    const wantKnots = isSide(order.pizzaId);
+    const it = item(order.pizzaId);
+    let res;
+    if (wantKnots !== (food.kind === 'knots')) {
+      res = { quality: 0, stars: 0, parts: [{ label: 'Right item', got: 0, max: 10 }], notes: [`They ordered ${it.name}!`] };
+    } else {
+      res = judge(food, order.pizzaId);
+    }
     this.held = null;
-    pie.dispose();
+    food.dispose();
     if (res.stars === 0) {
       this.audio.bad();
-      this.hud.result(res, pz, 0, 0, order.type);
+      this.hud.result(res, it, 0, 0, order.type);
       this.hud.toast('They sent it back. Make it again!', 'bad');
     } else {
-      const pay = Math.round(pz.price.pie18 * (0.5 + 0.5 * res.quality) * 100) / 100;
-      const tip = res.stars === 3 && order.timeLeft > order.patience * 0.5 ? Math.round(pz.price.pie18 * 0.15 * 100) / 100 : 0;
+      const { pay, tip } = this.payFor(order, res);
       this.orders.complete(order, pay, tip, res.stars);
       this.addMoney(pay + tip);
       this.audio.cash();
-      this.hud.result(res, pz, pay, tip, order.type);
+      this.hud.result(res, it, pay, tip, order.type, order.type !== 'dine');
     }
     this.exitStation();
+  }
+
+  // dining room pays on delivery; take-out already paid at the register and can tip
+  payFor(order, res) {
+    const it = item(order.pizzaId);
+    const price = isSide(order.pizzaId) ? it.price.order : it.price.pie18;
+    const fast = order.timeLeft > order.patience * 0.5;
+    if (order.type === 'dine') {
+      const pay = Math.round(price * (0.5 + 0.5 * res.quality) * 100) / 100;
+      const tip = res.stars === 3 && fast ? Math.round(price * 0.15 * 100) / 100 : 0;
+      return { pay, tip };
+    }
+    const rate = res.stars === 3 ? (fast ? 0.15 : 0.08) : res.stars === 2 ? 0.04 : 0;
+    return { pay: 0, tip: Math.round(price * rate * 100) / 100 };
+  }
+
+  serveByWorker(order, name) {
+    if (order.status !== 'open') return;
+    const res = { quality: 0.8, stars: 2 };
+    const { pay, tip } = this.payFor(order, res);
+    this.orders.complete(order, pay, tip, 2);
+    this.addMoney(pay + tip);
+    this.hud.toast(`${name} ${order.type === 'dine' ? 'plated' : 'boxed'} ${item(order.pizzaId).name}.`, 'good');
   }
 
   // ---------- stations ----------
@@ -163,11 +317,11 @@ export class Game {
     const cam = this.camera;
     const dir = new THREE.Vector3();
     cam.getWorldDirection(dir);
-    let best = null, bestAng = 0.55;
+    let best = null, bestAng = 0.5;
     for (const s of this.stations) {
       const to = s.pos.clone().sub(cam.position);
       const flat = Math.hypot(to.x, to.z);
-      if (flat > 2.1) continue;
+      if (flat > 2.0) continue;
       const ang = dir.angleTo(to.normalize());
       if (ang < bestAng) { bestAng = ang; best = s; }
     }
@@ -186,6 +340,9 @@ export class Game {
     this.startTween(s.view.pos, dummy.quaternion);
     this.player.unlock();
     s.enter();
+    this.padTool = 0;
+    this.cursor.x = innerWidth / 2;
+    this.cursor.y = innerHeight / 2;
     this.hud.crosshair(false);
     this.hud.prompt('');
     this.refreshStationUI();
@@ -194,15 +351,18 @@ export class Game {
   exitStation() {
     const s = this.active;
     if (!s) return;
+    if (this.cursor.down) { s.onUp(this.cursorRay()); this.cursor.down = false; }
     s.exit();
     this.active = null;
     this.hud.station(null);
+    this.hud.padCursor(false);
     this.refreshRecipe();
     this.startTween(this.walkPose.pos, this.walkPose.quat, () => {
       this.mode = 'walk';
+      if (this.pad.active) return;
       this.player.lock();
       setTimeout(() => {
-        if (this.mode === 'walk' && !this.player.locked) this.pause(true);
+        if (this.mode === 'walk' && !this.player.locked && !this.pad.active) this.pause(true);
       }, 350);
     });
     this.mode = 'tween';
@@ -213,7 +373,11 @@ export class Game {
   }
 
   refreshStationUI() {
-    this.hud.station(this.active);
+    if (this.active) {
+      const n = this.active.keyTools().length;
+      if (this.padTool >= n) this.padTool = Math.max(0, n - 1);
+    }
+    this.hud.station(this.active, this.pad.active ? this.padTool : -1);
     this._toolSig = this.active ? this.active.tools().map((t) => t.label + t.disabled + t.active).join('|') : '';
     this.refreshRecipe();
   }
@@ -223,90 +387,90 @@ export class Game {
   }
 
   // ---------- input ----------
+  rayAt(x, y) {
+    const r = this.canvas.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
+    return this.raycaster;
+  }
+
+  cursorRay() {
+    return this.rayAt(this.cursor.x, this.cursor.y);
+  }
+
   bindInput() {
-    const ndc = (e) => {
-      const r = this.canvas.getBoundingClientRect();
-      return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    };
-    const rayFor = (e) => {
-      this.raycaster.setFromCamera(ndc(e), this.camera);
-      return this.raycaster;
-    };
     this.canvas.addEventListener('pointerdown', (e) => {
       this.audio.ensure();
       if (this.mode === 'walk' && !this.player.locked) { this.pause(false); this.player.lock(); return; }
       if (this.mode === 'station' && this.active && e.button === 0) {
         this.canvas.setPointerCapture?.(e.pointerId);
-        this.active.onDown(rayFor(e), e);
+        this.active.onDown(this.rayAt(e.clientX, e.clientY), e);
       }
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (this.mode === 'station' && this.active) this.active.onMove(rayFor(e), e);
+      if (this.mode === 'station' && this.active) this.active.onMove(this.rayAt(e.clientX, e.clientY), e);
     });
     addEventListener('pointerup', (e) => {
-      if (this.mode === 'station' && this.active) this.active.onUp(rayFor(e), e);
+      if (this.mode === 'station' && this.active) this.active.onUp(this.rayAt(e.clientX, e.clientY), e);
     });
     addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') {
+        if (e.code === 'Enter') document.getElementById('btn-create').click();
+        return;
+      }
       if (e.code === 'Tab') e.preventDefault();
       if (this.mode === 'station') {
         if (e.code === 'Escape' || e.code === 'KeyE') { this.exitStation(); return; }
         if (this.active.onKey(e.code)) this.refreshStationUI();
         return;
       }
+      if (e.code === 'Enter' && this.tutorial?.isFinal) { this.endTutorial(true); return; }
       if (this.mode === 'walk' && this.player.locked) {
         if (e.code === 'KeyE' && this.focus) this.enterStation(this.focus);
-        if (e.code === 'KeyQ' && this.held) {
-          if (performance.now() - this.trashArmed < 2500) {
-            this.held.dispose();
-            this.setHeld(null);
-            this.hud.toast('Tossed it in the trash.');
-            this.trashArmed = 0;
-          } else {
-            this.trashArmed = performance.now();
-            this.hud.toast('Press Q again to throw this pie away.', 'bad');
-          }
-        }
+        if (e.code === 'KeyQ') this.trash();
       }
     });
     document.addEventListener('pointerlockchange', () => {
-      if (this.mode === 'walk' && !this.player.locked) this.pause(true);
+      if (this.mode === 'walk' && !this.player.locked && !this.pad.active) this.pause(true);
       if (this.player.locked) this.pause(false);
     });
     const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
-    on('btn-start', () => this.startDay());
-    on('btn-new', () => {
-      if (!confirmNew()) return;
-      store.wipe();
-      this.save = structuredClone(store.DEFAULT_SAVE);
-      this.applySettings();
-      this.showTitle();
-    });
+    on('btn-tutorial', () => { this.slot = null; this.save = store.newSave('Trainee'); this.applySettings(); this.startTutorial(); });
+    on('btn-create', () => this.createSlot());
+    on('btn-cancel', () => { this.hud.show('newgame', false); this.showTitle(); });
     on('btn-resume', () => { this.pause(false); this.player.lock(); });
     on('btn-quit', () => {
       this.persist();
+      this.endTutorial(false);
       this.clearDay();
-      this.mode = 'title';
+      this.workers.setCount(0);
       this.hud.show('pause', false);
+      this.paused = false;
       this.showTitle();
     });
     on('btn-next', () => this.startDay());
-    document.getElementById('opt-sens').addEventListener('input', (e) => {
-      this.save.settings.sensitivity = +e.target.value;
+    on('tut-finish', () => this.endTutorial(true));
+    on('tut-skip', () => this.endTutorial(true));
+    on('btn-skip-tut', () => { this.hud.show('pause', false); this.paused = false; this.endTutorial(true); });
+    const setting = (id, key) => document.getElementById(id).addEventListener('input', (e) => {
+      this.save.settings[key] = +e.target.value;
       this.applySettings();
       this.persist();
     });
-    document.getElementById('opt-vol').addEventListener('input', (e) => {
-      this.save.settings.volume = +e.target.value;
-      this.applySettings();
-      this.persist();
-    });
-    function confirmNew() {
-      const b = document.getElementById('btn-new');
-      if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'New game'; return true; }
-      b.dataset.armed = '1';
-      b.textContent = 'Click again to erase your save';
-      setTimeout(() => { delete b.dataset.armed; b.textContent = 'New game'; }, 3000);
-      return false;
+    setting('opt-sens', 'sensitivity');
+    setting('opt-vol', 'volume');
+    setting('opt-pad', 'padSensitivity');
+  }
+
+  trash() {
+    if (!this.held) return;
+    if (performance.now() - this.trashArmed < 2500) {
+      this.held.dispose();
+      this.setHeld(null);
+      this.hud.toast('Tossed it in the trash.');
+      this.trashArmed = 0;
+    } else {
+      this.trashArmed = performance.now();
+      this.hud.toast(`Press ${this.pad.active ? 'X' : 'Q'} again to throw this away.`, 'bad');
     }
   }
 
@@ -314,7 +478,12 @@ export class Game {
     if (this.mode !== 'walk' && on) return;
     this.paused = on;
     this.hud.show('pause', on);
-    if (on) this.persist();
+    document.getElementById('btn-skip-tut').style.display = this.tutorial ? 'inline-block' : 'none';
+    this.padFocus = 0;
+    if (on) {
+      this.persist();
+      this.renderStaff();
+    }
   }
 
   resize() {
@@ -323,11 +492,74 @@ export class Game {
     this.renderer.setSize(innerWidth, innerHeight);
   }
 
+  // ---------- controller ----------
+  handlePad(dt) {
+    const p = this.pad;
+    p.poll();
+    if (!p.active) { this.hud.padCursor(false); return; }
+
+    // menus (title, new game, pause, summary)
+    const overlay = [...document.querySelectorAll('.overlay')].find((o) => o.style.display === 'flex');
+    if (overlay) {
+      const btns = [...overlay.querySelectorAll('button:not([disabled])')];
+      if (!btns.length) return;
+      this._navT = (this._navT || 0) - dt;
+      const next = p.pressed(BTN.DOWN) || p.pressed(BTN.RIGHT) || (this._navT <= 0 && (p.move.y > 0.5 || p.move.x > 0.5));
+      const prev = p.pressed(BTN.UP) || p.pressed(BTN.LEFT) || (this._navT <= 0 && (p.move.y < -0.5 || p.move.x < -0.5));
+      if (next || prev) { this.padFocus = (this.padFocus + (next ? 1 : -1) + btns.length) % btns.length; this._navT = 0.25; }
+      this.padFocus = Math.min(this.padFocus, btns.length - 1);
+      btns.forEach((b, i) => b.classList.toggle('pad-focus', i === this.padFocus));
+      if (p.pressed(BTN.A)) btns[this.padFocus].click();
+      if (p.pressed(BTN.START) && this.paused) this.pause(false);
+      return;
+    }
+
+    if (this.mode === 'walk') {
+      if (this.paused) this.pause(false);
+      if (p.pressed(BTN.A) && this.focus) this.enterStation(this.focus);
+      if (p.pressed(BTN.X)) this.trash();
+      if (p.pressed(BTN.START)) {
+        if (this.tutorial?.isFinal) this.endTutorial(true);
+        else this.pause(true);
+      }
+      return;
+    }
+
+    if (this.mode === 'station' && this.active) {
+      const s = this.active;
+      const speed = 750 * dt;
+      const mx = p.move.x || p.look.x, my = p.move.y || p.look.y;
+      this.cursor.x = Math.max(0, Math.min(innerWidth, this.cursor.x + mx * speed));
+      this.cursor.y = Math.max(0, Math.min(innerHeight, this.cursor.y + my * speed));
+      this.hud.padCursor(true, this.cursor.x, this.cursor.y);
+      const press = p.down(BTN.A) || p.down(BTN.RT);
+      if (press && !this.cursor.down) { this.cursor.down = true; s.onDown(this.cursorRay()); }
+      else if (press && (mx || my)) s.onMove(this.cursorRay());
+      else if (!press && this.cursor.down) { this.cursor.down = false; s.onUp(this.cursorRay()); }
+      const tools = s.keyTools();
+      const step = (p.pressed(BTN.RB) || p.pressed(BTN.RIGHT) ? 1 : 0) - (p.pressed(BTN.LB) || p.pressed(BTN.LEFT) ? 1 : 0);
+      if (step && tools.length) {
+        this.padTool = (this.padTool + step + tools.length) % tools.length;
+        const t = tools[this.padTool];
+        if (t.select && !t.disabled) t.onClick();
+        this.refreshStationUI();
+      }
+      if (p.pressed(BTN.Y) && tools[this.padTool] && !tools[this.padTool].disabled) {
+        tools[this.padTool].onClick();
+        this.refreshStationUI();
+      }
+      if (p.pressed(BTN.X) && s.onKey('KeyF')) this.refreshStationUI();
+      if (p.pressed(BTN.B) && this.mode === 'station') this.exitStation();
+    }
+  }
+
   // ---------- loop ----------
   frame() {
     this.timer.update();
     const dt = Math.min(0.05, this.timer.getDelta());
     for (const a of this.room.animated) a(dt);
+    this.handlePad(dt);
+    const live = this.mode === 'walk' && !this.paused && (this.player.locked || this.pad.active);
     const running = this.mode === 'station' || this.mode === 'tween' || (this.mode === 'walk' && !this.paused);
 
     if (this.tween) {
@@ -343,17 +575,20 @@ export class Game {
     }
 
     if (running) {
-      this.player.update(dt);
+      this.player.update(dt, this.pad);
       this.orders.update(dt);
       for (const s of this.stations) s.update(dt);
       this.customers.update(dt, this.camera);
-      if (this.orders.dayOver && this.orders.open.length === 0 && this.mode === 'walk') this.endDay();
+      this.workers.update(dt);
+      this.tutorial?.update(dt);
+      if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();
     }
 
-    if (this.mode === 'walk' && this.player.locked) {
+    if (live) {
       this.focus = this.findFocus();
       this.hud.crosshair(true);
-      this.hud.prompt(this.focus ? `E: ${this.focus.name}` : this.held ? 'Q: throw away pie' : '');
+      const use = this.pad.active ? 'A' : 'E';
+      this.hud.prompt(this.focus ? `${use}: ${this.focus.name}` : this.held ? `${this.pad.active ? 'X' : 'Q'}: throw away` : '');
     } else if (this.mode !== 'station') {
       this.hud.prompt('');
     }
@@ -361,9 +596,9 @@ export class Game {
     this.uiTimer -= dt;
     if (this.uiTimer <= 0 && this.mode !== 'title') {
       this.uiTimer = 0.2;
-      const closing = this.orders.dayOver ? ' · closing' : '';
-      this.hud.top(this.orders.day, this.orders.clock() + closing, this.save.money);
-      this.hud.tickets(this.orders.open);
+      const closing = this.orders.dayOver && !this.tutorial ? ' · closing' : '';
+      this.hud.top(this.tutorial ? 'Tutorial' : `Day ${this.orders.day}`, this.orders.clock() + closing, this.save.money, this.save.name, this.workers.list.length);
+      this.hud.tickets(this.orders.active);
       this.hud.oven(this.oven.decks);
       if (this.active) {
         const sig = this.active.tools().map((t) => t.label + t.disabled + t.active).join('|');

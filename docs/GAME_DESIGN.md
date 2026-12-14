@@ -4,7 +4,7 @@ A 3D first-person game. You work behind the counter at **MO'NELISA Italian Resta
 
 - **Computer only** (Windows / Mac browser). Mouse + keyboard. No phone or touch.
 - **Three.js + Vite**, plain JavaScript. Progress saved in `localStorage`.
-- **Pizzas only.** Nothing else from the menu. The menu is `data/pizzas.json` (23 pizzas). Code never hard-codes a pizza.
+- **Pizzas, plus garlic knots and fountain soda** (Gama added those two). The menu is `data/pizzas.json`: 25 pizzas (the 23 from the current menu, plus the 10" gluten-free and vegan pies from the 2021 menu), garlic knots under `sides`, and soda under `drinks`. Code never hard-codes a pizza.
 - Characters are generic made-up people, never real staff.
 
 ## Controls
@@ -18,11 +18,13 @@ A 3D first-person game. You work behind the counter at **MO'NELISA Italian Resta
 | Esc | Step back from a station / pause |
 | Mouse (at a station) | Click and drag to do the task |
 | 1-9 (at a station) | Pick a bin or tool |
-| Q | Put down / throw away what you're carrying (asks first) |
+| Q (twice) | Throw away what you're carrying |
+
+**Controller** (Xbox, PlayStation or most USB pads): left stick to walk, right stick to look, A to use a station, X to throw away, Start to pause. At a station, the stick moves a cursor, A (or RT) is the mouse button, LB/RB pick a tool, Y uses it, and B steps back. In menus, use the D-pad and A.
 
 ## Playable space
 
-Only the front pizzeria / bar area is playable. The dining room is the other room, seen through the doorway; its orders come in as printed tickets. See `LAYOUT.md`.
+The front pizzeria / bar area and the dining room are both walkable (Gama asked for the dining room). Dining-room orders come in as printed tickets on the rail. See `LAYOUT.md`.
 
 ## The pie loop
 
@@ -37,11 +39,35 @@ Follows the pizza maker's method (`PIZZAIOLO_NOTES.md`):
    - **Plate** at the pass for dining-room tickets.
    - **Slice case**: load a cut pie into the glass case; walk-up slice customers buy slices from it.
 
+## Start menu and saves
+
+- 3 save slots, each with its own username, day, bank and workers.
+- A new save starts with the tutorial (you can skip it). The tutorial can also be replayed from the title screen.
+
+## Register, shelf and cutting board
+
+- **Cash register:** counter customers line up at the register first. Ring them up there: they pay the menu price, and soda adds $5. Then they wait at the counter, and pay a tip when their food comes.
+- **Landing shelf** (between the make line and the oven): set a pie down to free your hands, and pick it up later.
+- **Cutting board** (front counter): cut a pie here while another pie gets its toppings at the finish counter.
+
+## Garlic knots ($2)
+
+Dough station (knot dough), flour, cut the log into 6, tie each piece, oven, then garlic oil and Parmesan at the finish counter. Box or plate them. The method is a guess for now.
+
+## Soda fountain ($5 cup)
+
+The fountain is on the customer side. Customers buy a cup at the register, fill it themselves, and get a free refill on the way out. Refills only count for that visit.
+
+## Workers
+
+Hire up to 4 (5 people working, counting you) from the pause menu or the end-of-day screen. Each costs $10 on day 1, plus $2.50 more for every day after that. Workers ring up customers, make orders from start to finish (about 2-star quality), serve slices, and keep the slice case stocked. Workers are made-up people.
+
 ## Orders
 
-- Counter customers walk in the front door, wait at the counter, and order a whole pie to go or a slice.
+- Counter customers walk in, line up at the register, and order a pie to go, a slice, garlic knots, or just a soda.
+- Every day the slice case opens with a cheese pie and a pepperoni pie in it.
 - Dining-room tickets print on the ticket rail.
-- Every order has a patience bar. Late or wrong orders pay less.
+- Every order has a patience bar, and customers are patient (about 8 minutes for a pie). If someone who already paid walks out, their money is refunded.
 
 ## Scoring
 
@@ -49,8 +75,12 @@ Each pie gets stars (0-3) from: stretch (middle first, even, rim kept), right ba
 
 ## Days and unlocks
 
-A day is a shift (about 6 real minutes). Each pizza has an `unlockDay` in `pizzas.json`; new pies join the menu as days go by. Money, day, and best scores save to `localStorage` automatically at the end of each day.
+A day is a shift (about 7 real minutes). Day 1 has cheese and pepperoni. Day 2 adds Margherita, Grandma and Upside Down. After that, 3 new pies are added every day until all are unlocked (`unlockDay` in `pizzas.json`). Money, day, and best scores save to `localStorage` automatically at the end of each day.
 
 ## Inferred vs confirmed
 
 Recipes marked `"status": "inferred"` are guesses. The in-game recipe card shows a small "guess" tag on them. When a photo or the pizza maker proves a recipe, it flips to `"confirmed"`.
+
+## Multiplayer
+
+Planned for later. See `MULTIPLAYER_PLAN.md`.

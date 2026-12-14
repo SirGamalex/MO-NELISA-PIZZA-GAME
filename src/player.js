@@ -13,8 +13,10 @@ export class Player {
     this.keys = new Set();
     this.enabled = true;
     this.velocity = new THREE.Vector3();
-    camera.position.set(0, EYE, -2.2);
-    camera.lookAt(0, 1.2, 1);
+    camera.position.set(0, EYE, -3.0);
+    camera.lookAt(0, 1.2, 0);
+    this.padSpeed = 1;
+    this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
     addEventListener('keydown', (e) => this.keys.add(e.code));
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -41,18 +43,28 @@ export class Player {
     this.controls.pointerSpeed = s;
   }
 
-  update(dt) {
-    if (!this.enabled || !this.locked) return;
-    const speed = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 3.6 : 2.3;
-    const f = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
-    const r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
+  update(dt, pad) {
+    const usePad = pad && pad.active;
+    if (!this.enabled || (!this.locked && !usePad)) return;
+    if (usePad && (pad.look.x || pad.look.y)) {
+      this.euler.setFromQuaternion(this.camera.quaternion);
+      this.euler.y -= pad.look.x * dt * 2.6 * this.padSpeed;
+      this.euler.x = Math.max(-1.45, Math.min(1.45, this.euler.x - pad.look.y * dt * 2.0 * this.padSpeed));
+      this.camera.quaternion.setFromEuler(this.euler);
+    }
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || (usePad && pad.down(10));
+    const speed = sprint ? 3.6 : 2.3;
+    let f = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
+    let r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
+    if (usePad) { f -= pad.move.y; r += pad.move.x; }
     const fwd = new THREE.Vector3();
     this.camera.getWorldDirection(fwd);
     fwd.y = 0;
     fwd.normalize();
     const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
     const want = fwd.multiplyScalar(f).add(right.multiplyScalar(r));
-    if (want.lengthSq() > 0) want.normalize().multiplyScalar(speed);
+    if (want.lengthSq() > 1) want.normalize();
+    want.multiplyScalar(speed);
     this.velocity.lerp(want, Math.min(1, dt * 12));
     this.move(this.velocity.x * dt, this.velocity.z * dt);
     this.camera.position.y = EYE;

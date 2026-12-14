@@ -10,7 +10,7 @@
     <div id="app"></div>
 
     <div id="hud">
-      <div id="topbar"><span id="day">Day 1</span><span id="clock">11:00 AM</span><span id="money">$0.00</span></div>
+      <div id="topbar"><span id="day">Day 1</span><span id="clock">11:00 AM</span><span id="money">$0.00</span><span id="who"></span></div>
       <div id="tickets"></div>
       <div id="crosshair"></div>
       <div id="prompt"></div>
@@ -20,6 +20,8 @@
       <div id="help"></div>
       <div id="toolbar"></div>
       <div id="result"></div>
+      <div id="pad-cursor"></div>
+      <div id="tutorial"><div id="tut-step"></div><div id="tut-text"></div><div class="tut-buttons"><button id="tut-finish" class="big">Start Day 1</button><button id="tut-skip" class="small">Skip tutorial</button></div></div>
     </div>
 
     <div id="title" class="overlay">
@@ -28,16 +30,23 @@
         <div class="brand-sub">Italian Restaurant &amp; Pizzeria</div>
         <div class="brand-addr">28 Lido Blvd · Point Lookout, NY</div>
         <p class="tagline">Get behind the counter and make the shop's pizzas.</p>
-        <div id="title-stats"></div>
-        <div class="buttons">
-          <button id="btn-start" class="big">Start Day 1</button>
-          <button id="btn-new">New game</button>
-        </div>
+        <div id="slots"></div>
+        <div class="buttons"><button id="btn-tutorial">Play the tutorial</button></div>
         <div class="controls">
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Mouse</kbd> look · <kbd>Shift</kbd> hurry</div>
           <div><kbd>E</kbd> use a station · <kbd>Esc</kbd> step back · <kbd>1</kbd>-<kbd>9</kbd> pick a bin · <kbd>Q</kbd> throw away</div>
+          <div>🎮 Controller: left stick walk · right stick look · <kbd>A</kbd> use · <kbd>B</kbd> back · <kbd>LB</kbd>/<kbd>RB</kbd> pick · <kbd>Y</kbd> do it</div>
         </div>
         <p class="fine">A fan-made game. Characters are made-up people. Recipes marked “guess” are not confirmed yet.</p>
+      </div>
+    </div>
+
+    <div id="newgame" class="overlay">
+      <div class="panel">
+        <h2>New game</h2>
+        <label>Your name <input id="name-input" type="text" maxlength="20" /></label>
+        <p class="fine">You'll start with a short tutorial. You can skip it.</p>
+        <div class="buttons"><button id="btn-create" class="big">Start</button><button id="btn-cancel">Back</button></div>
       </div>
     </div>
 
@@ -47,8 +56,11 @@
         <p>Click Resume (or the game) to keep playing.</p>
         <label>Mouse sensitivity <input id="opt-sens" type="range" min="0.2" max="2.5" step="0.05" /></label>
         <label>Volume <input id="opt-vol" type="range" min="0" max="0.6" step="0.01" /></label>
+        <label>Controller look speed <input id="opt-pad" type="range" min="0.3" max="2.5" step="0.05" /></label>
+        <div class="staff"></div>
         <div class="buttons">
           <button id="btn-resume" class="big">Resume</button>
+          <button id="btn-skip-tut">Skip tutorial</button>
           <button id="btn-quit">Save &amp; quit to title</button>
         </div>
       </div>
@@ -57,6 +69,7 @@
     <div id="summary" class="overlay">
       <div class="panel">
         <div id="summary-body"></div>
+        <div class="staff"></div>
         <div class="buttons"><button id="btn-next" class="big">Next day</button></div>
       </div>
     </div>

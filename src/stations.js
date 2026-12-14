@@ -1,11 +1,19 @@
 // Work stations. Press E to zoom in, use the mouse (and 1-9) to work, Esc / E to step back.
+// Tools with select:true only pick something (safe for a controller to auto-pick while browsing).
 import * as THREE from 'three';
-import { Pie } from './pie.js';
-import { ingredient, pizza, makeLineIngredients, finishIngredients, money } from './data.js';
+import { Pie, makeReadyPie } from './pie.js';
+import { KnotTray, evaluateKnots } from './knots.js';
+import { ingredient, pizza, item, isSide, side, makeLineIngredients, finishIngredients, money, orderPrice } from './data.js';
 import { evaluate } from './scoring.js';
 import { COUNTER, BACK } from './room.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const CZ = (COUNTER.z0 + COUNTER.z1) / 2;
+const orderLabel = (o) => (o.type === 'dine' ? 'Dining' : o.type === 'slice' ? 'Slice' : 'Take-out');
+
+export function judge(food, id) {
+  return food.kind === 'knots' ? evaluateKnots(food) : evaluate(food, pizza(id));
+}
 
 class Station {
   constructor(game, cfg) {
@@ -39,6 +47,7 @@ class Station {
   }
   workingPie() { return this.pie; }
   tools() { return []; }
+  keyTools() { return this.tools().filter((x) => x.key); }
   help() { return ''; }
   onDown() {}
   onMove() {}
@@ -47,7 +56,7 @@ class Station {
     const m = code.match(/^Digit(\d)$/);
     if (!m) return false;
     const n = m[1] === '0' ? 10 : +m[1];
-    const t = this.tools().filter((x) => x.key)[n - 1];
+    const t = this.keyTools()[n - 1];
     if (t && !t.disabled) {
       t.onClick();
       this.game.refreshStationUI();
@@ -74,13 +83,13 @@ class DoughStation extends Station {
     super(game, {
       id: 'dough', name: 'Dough station', carryOnExit: true,
       pos: v3(-4.6, BACK.top, -4.45), spot: v3(-4.45, BACK.top + 0.03, -4.45),
-      view: { pos: v3(-4.7, 1.85, -3.45), target: v3(-4.7, BACK.top, -4.5) },
+      view: { pos: v3(-4.8, 1.85, -3.45), target: v3(-4.8, BACK.top, -4.5) },
     });
     this.dragging = false;
   }
   canEnter() {
     if (this.game.held && !this.game.held.stretchDone && !this.pie) return true;
-    if (this.game.held && !this.pie) return 'Your hands are full. Take that pie to the next station.';
+    if (this.game.held && !this.pie) return 'Your hands are full. Take that to the next station.';
     return true;
   }
   acceptsPie(p) { return !p.stretchDone; }
@@ -88,7 +97,7 @@ class DoughStation extends Station {
     const g = this.game;
     const taken = g.piesInPlay().map((p) => p.orderId).filter(Boolean);
     const out = g.orders.open.filter((o) => o.type !== 'slice' && !taken.includes(o.id)).map((o) => ({
-      label: `${o.type === 'dine' ? 'Dining' : 'Take-out'} #${o.id}: ${pizza(o.pizzaId).name}`, pizzaId: o.pizzaId, orderId: o.id,
+      label: `${orderLabel(o)} #${o.id}: ${item(o.pizzaId).name}`, pizzaId: o.pizzaId, orderId: o.id,
     }));
     for (const p of g.orders.menu) if (p.price.slice != null) out.push({ label: `Slice case: ${p.name}`, pizzaId: p.id, orderId: null });
     return out;
@@ -102,11 +111,14 @@ class DoughStation extends Station {
     const g = this.game;
     if (this.pie) return [];
     this.ensureTarget();
+    const knots = g.target && isSide(g.target.pizzaId);
     return [
-      { label: 'Dough ball (round pie)', key: true, color: '#efe2c4', onClick: () => this.take('dough_ball') },
-      { label: 'Pan (square pie)', key: true, color: '#222', onClick: () => this.take('pan') },
+      { label: 'Dough ball (round pie)', key: true, color: '#efe2c4', disabled: knots, onClick: () => this.take('dough_ball') },
+      { label: 'Pan (square pie)', key: true, color: '#222', disabled: knots, onClick: () => this.take('pan') },
+      { label: 'Gluten-free dough', key: true, color: '#e3cfa0', disabled: knots, onClick: () => this.take('gf_dough') },
+      { label: 'Dough for garlic knots', key: true, color: '#f6ecd6', disabled: !knots, onClick: () => this.take('knots') },
       ...this.targets().map((t) => ({
-        label: t.label, group: 'What are you making?', active: g.target && t.pizzaId === g.target.pizzaId && t.orderId === g.target.orderId,
+        label: t.label, group: 'What are you making?', select: true, active: g.target && t.pizzaId === g.target.pizzaId && t.orderId === g.target.orderId,
         onClick: () => { g.target = t; },
       })),
     ];
@@ -114,15 +126,26 @@ class DoughStation extends Station {
   take(base) {
     const g = this.game;
     if (!g.target) return g.hud.toast('Nothing to make yet.');
-    this.pie = new Pie({ base, targetPizzaId: g.target.pizzaId, orderId: g.target.orderId });
+    if (base === 'knots') {
+      this.pie = new KnotTray({ orderId: g.target.orderId });
+      g.hud.toast('Dough for knots. Put it in the flour.');
+    } else {
+      const pz = pizza(g.target.pizzaId);
+      this.pie = new Pie({ base, targetPizzaId: g.target.pizzaId, orderId: g.target.orderId, personal: pz?.size === '10in' });
+      g.hud.toast(base === 'pan' ? 'Pan out with a dough ball. Now put it in the flour.' : 'Grabbed a dough ball. Now put it in the flour.');
+    }
     this.placePie(this.pie);
-    g.hud.toast(base === 'pan' ? 'Pan out with a dough ball. Now put it in the flour.' : 'Grabbed a dough ball. Now put it in the flour.');
     g.audio?.thud();
   }
   help() {
     const p = this.pie;
-    if (!p) return 'Pick what you are making, then grab a dough ball (round) or a pan (square).';
+    if (!p) return 'Pick what you are making, then grab the right dough (or a pan for square pies).';
     if (!p.floured) return 'Put it in the flour: click the flour bin (or press F).';
+    if (p.kind === 'knots') {
+      if (p.cuts.length < p.count - 1) return `Drag across the dough log (top to bottom) to cut it into ${p.count} pieces.`;
+      if (!p.stretchDone) return 'Click each piece to tie it into a knot.';
+      return 'Knots are tied! Step back and take them to the oven (they skip the make line).';
+    }
     if (!p.pressed) return 'Press the middle first: click the center of the dough.';
     if (!p.stretchDone) return 'Hold the mouse and work it outward toward the edge. Stop before the edge to leave a rim.';
     return 'Dough is ready! Step back (E / Esc) to carry it to the make line.';
@@ -146,13 +169,23 @@ class DoughStation extends Station {
     if (hits.length) {
       const o = hits[0].object;
       if (o === props.flourBin) return this.flour();
-      if (!p && o === props.doughTray) { this.take('dough_ball'); return this.game.refreshStationUI(); }
+      if (!p && o === props.doughTray) { this.take(isSide(this.game.target?.pizzaId) ? 'knots' : 'dough_ball'); return this.game.refreshStationUI(); }
       if (!p && props.panStack.children.includes(o)) { this.take('pan'); return this.game.refreshStationUI(); }
     }
     if (!p) return;
     const uv = this.pieUV(ray);
     if (!uv) return;
     if (!p.floured) return this.game.hud.toast('Flour first! Click the flour bin.');
+    if (p.kind === 'knots') {
+      if (p.cuts.length < p.count - 1) { this.cutStart = uv; return; }
+      if (!p.stretchDone) {
+        const r = p.tie(uv.u);
+        this.game.hud.toast(r.msg, r.ok ? 'good' : 'bad');
+        if (r.ok) this.game.audio?.tick();
+        this.game.refreshStationUI();
+      }
+      return;
+    }
     if (!p.pressed) {
       if (Math.hypot(uv.u, uv.v) > 1.3) return;
       const msg = p.press(uv.u, uv.v);
@@ -164,6 +197,7 @@ class DoughStation extends Station {
     this.dragging = true;
   }
   onMove(ray) {
+    if (this.cutStart) { this.cutEnd = this.pieUV(ray) || this.cutEnd; return; }
     if (!this.dragging || !this.pie || this.pie.stretchDone) return;
     const uv = this.pieUV(ray);
     if (!uv) return;
@@ -179,7 +213,19 @@ class DoughStation extends Station {
       this.game.refreshStationUI();
     }
   }
-  onUp() { this.dragging = false; }
+  onUp(ray) {
+    if (this.cutStart) {
+      const end = (ray && this.pieUV(ray)) || this.cutEnd;
+      if (end) {
+        const r = this.pie.cut(this.cutStart, end);
+        this.game.hud.toast(r.msg, r.ok ? 'good' : 'bad');
+        if (r.ok) this.game.audio?.slice();
+      }
+      this.cutStart = this.cutEnd = null;
+      this.game.refreshStationUI();
+    }
+    this.dragging = false;
+  }
 }
 
 // --------------- MAKE LINE & FINISH (painting + pieces) ---------------
@@ -197,14 +243,19 @@ class ToppingStation extends Station {
     const list = this.ingredientList();
     const ordered = [...want.map((id) => list.find((i) => i.id === id)).filter(Boolean), ...list.filter((i) => !want.includes(i.id))];
     return ordered.map((i) => ({
-      label: i.name, key: true, color: i.color, active: this.selected === i.id,
-      group: want.includes(i.id) ? 'On this pie' : 'Other bins',
+      label: i.name, key: true, select: true, color: i.color, active: this.selected === i.id,
+      group: want.includes(i.id) ? (this.pie.kind === 'knots' ? 'On the knots' : 'On this pie') : 'Other bins',
       onClick: () => { this.selected = i.id; },
     }));
   }
   apply(uv) {
     const ing = ingredient(this.selected);
     if (!ing) return;
+    if (this.pie.kind === 'knots') {
+      this.pie.brush(ing.id, uv.u, uv.v);
+      this.last = uv;
+      return;
+    }
     if (ing.style === 'pieces') {
       if (this.last && Math.hypot(uv.u - this.last.u, uv.v - this.last.v) < 0.16) return;
       if (this.pie.addPiece(ing.id, uv.u, uv.v, this.phase)) this.game.audio?.tick();
@@ -245,12 +296,13 @@ class MakeLine extends ToppingStation {
   canEnter() {
     const g = this.game;
     if (!g.held && !this.pie) return 'Bring a stretched dough here.';
+    if (g.held?.kind === 'knots') return 'Garlic knots skip the make line. Take them to the oven.';
     if (g.held && !g.held.stretchDone) return 'Finish stretching the dough first.';
     if (g.held && g.held.baked) return 'This pie is already baked. Take it to the finish & cut counter.';
     if (g.held && this.pie) return 'There is already a pie on the make line.';
     return true;
   }
-  acceptsPie(p) { return p.stretchDone && !p.baked; }
+  acceptsPie(p) { return p.kind === 'pie' && p.stretchDone && !p.baked; }
   ingredientList() { return makeLineIngredients(); }
   recipeIngredients() { const p = pizza(this.pie?.targetPizzaId); return p ? p.recipe.layers.flat() : []; }
   help() {
@@ -264,8 +316,8 @@ class FinishStation extends ToppingStation {
   constructor(game) {
     super(game, {
       id: 'finish', name: 'Finish & cut counter', carryOnExit: true, phase: 'post',
-      pos: v3(0, COUNTER.top, 0.35), spot: v3(0, COUNTER.top + 0.01, 0.3),
-      view: { pos: v3(0, 1.85, -0.45), target: v3(0, COUNTER.top, 0.3) },
+      pos: v3(0, COUNTER.top, CZ), spot: v3(0, COUNTER.top + 0.01, CZ - 0.02),
+      view: { pos: v3(0, 1.85, -2.8), target: v3(0, COUNTER.top, CZ) },
     });
     const m = new THREE.LineBasicMaterial({ color: '#ffffff' });
     this.preview = new THREE.Line(new THREE.BufferGeometry().setFromPoints([v3(0, 0, 0), v3(0, 0, 0)]), m);
@@ -274,29 +326,36 @@ class FinishStation extends ToppingStation {
   }
   canEnter() {
     const g = this.game;
-    if (!g.held && !this.pie) return 'Bring a pie out of the oven here.';
-    if (g.held && !g.held.baked) return 'That pie has not been in the oven yet.';
-    if (g.held && this.pie) return 'There is already a pie on the cutting board.';
+    if (!g.held && !this.pie) return 'Bring something out of the oven here.';
+    if (this.cutOnly && g.held?.kind === 'knots') return 'Knots do not get cut. Take them to the finish counter for garlic oil.';
+    if (g.held && !g.held.baked) return 'That has not been in the oven yet.';
+    if (g.held && this.pie) return 'There is already something on the cutting board.';
     return true;
   }
   acceptsPie(p) { return p.baked; }
   ingredientList() { return finishIngredients(); }
-  recipeIngredients() { const p = pizza(this.pie?.targetPizzaId); return p ? p.recipe.finish : []; }
+  recipeIngredients() {
+    if (this.pie?.kind === 'knots') return this.pie.recipe.finish;
+    const p = pizza(this.pie?.targetPizzaId);
+    return p ? p.recipe.finish : [];
+  }
   tools() {
     if (!this.pie) return [];
+    if (this.pie.kind === 'knots') return super.tools();
     const pz = pizza(this.pie.targetPizzaId);
-    return [
-      { label: `Pizza wheel (cut ${pz ? pz.recipe.cut : 8})`, key: true, color: '#c0c0c0', active: this.selected === 'wheel', group: 'Cut', onClick: () => { this.selected = 'wheel'; } },
-      ...super.tools(),
-    ];
+    const wheel = { label: `Pizza wheel (cut ${pz ? pz.recipe.cut : 8})`, key: true, select: true, color: '#c0c0c0', active: this.selected === 'wheel', group: 'Cut', onClick: () => { this.selected = 'wheel'; } };
+    if (this.cutOnly) return [wheel];
+    return [wheel, ...super.tools()];
   }
   help() {
+    if (this.cutOnly && this.selected !== 'wheel') return 'Press 1 for the pizza wheel, then cut.';
+    if (this.pie?.kind === 'knots') return 'Brush garlic oil over every knot, then sprinkle Parmesan. Step back to box or plate them.';
     const pz = pizza(this.pie?.targetPizzaId);
-    if (this.selected === 'wheel') return pz?.shape === 'square' ? 'Drag straight across: 2 cuts one way and 3 the other = 12 squares.' : 'Drag across through the middle. 4 cuts = 8 slices.';
+    if (this.selected === 'wheel') return pz?.shape === 'square' ? 'Drag straight across: 2 cuts one way and 3 the other = 12 squares.' : `Drag across through the middle. ${(pz?.recipe.cut ?? 8) / 2} cuts = ${pz?.recipe.cut ?? 8} slices.`;
     return 'Add what goes on after the oven, then pick the pizza wheel (1) and cut. Step back to box, plate, or load the slice case.';
   }
   onDown(ray) {
-    if (this.selected === 'wheel' && this.pie) {
+    if (this.selected === 'wheel' && this.pie && this.pie.kind === 'pie') {
       const uv = this.pieUV(ray);
       if (!uv) return;
       this.cutStart = uv;
@@ -321,7 +380,7 @@ class FinishStation extends ToppingStation {
   }
   onUp(ray) {
     if (this.cutStart) {
-      const end = this.pieUV(ray) || this.cutEnd;
+      const end = (ray && this.pieUV(ray)) || this.cutEnd;
       if (end) {
         const r = this.pie.addCut(this.cutStart, end);
         this.game.hud.toast(r.msg, r.ok ? 'good' : 'bad');
@@ -336,12 +395,87 @@ class FinishStation extends ToppingStation {
   }
 }
 
+// A separate cutting board, so one pie can be cut while another gets its finishes.
+class CuttingBoard extends FinishStation {
+  constructor(game) {
+    super(game);
+    Object.assign(this, {
+      id: 'cut', name: 'Cutting board', cutOnly: true,
+      pos: new THREE.Vector3(1.2, COUNTER.top, CZ), spot: new THREE.Vector3(1.2, COUNTER.top + 0.03, CZ),
+      view: { pos: new THREE.Vector3(1.2, 1.85, -2.8), target: new THREE.Vector3(1.2, COUNTER.top, CZ) },
+    });
+    this.selected = 'wheel';
+  }
+  enter() {
+    super.enter();
+    this.selected = 'wheel';
+  }
+}
+
+// ---------------- LANDING SHELF: set pies down, pick them up later ----------------
+class Shelf extends Station {
+  constructor(game) {
+    super(game, {
+      id: 'shelf', name: 'Landing shelf', pos: v3(1.35, BACK.top + 0.25, -4.5),
+      view: { pos: v3(1.35, 1.75, -3.35), target: v3(1.35, BACK.top + 0.2, -4.55) },
+    });
+    this.slots = [null, null, null, null];
+  }
+  label(p) {
+    const name = item(p.targetPizzaId)?.name ?? 'pie';
+    const state = p.baked ? (p.slices() ? 'baked, cut' : 'baked') : p.stretchDone ? 'ready for toppings/oven' : 'dough';
+    return `${name} (${state})`;
+  }
+  tools() {
+    const g = this.game;
+    return this.slots.map((p, i) => p
+      ? { label: `Pick up: ${this.label(p)}`, key: true, color: '#e6b422', disabled: !!g.held, onClick: () => this.take(i) }
+      : { label: `Spot ${i + 1}: ${g.held ? 'put it down here' : 'empty'}`, key: true, color: '#555', disabled: !g.held, onClick: () => this.put(i) });
+  }
+  help() { return this.game.held ? 'Set it down so your hands are free (it stays warm here).' : 'Pick something back up.'; }
+  put(i) {
+    const g = this.game;
+    const p = g.held;
+    if (!p || this.slots[i]) return;
+    g.setHeld(null);
+    this.slots[i] = p;
+    g.scene.add(p.group);
+    p.group.position.copy(g.room.props.shelfSlots[i]);
+    p.group.rotation.set(0, 0, 0);
+    p.group.scale.setScalar(0.55);
+    g.audio?.thud();
+    g.refreshStationUI();
+  }
+  take(i) {
+    const g = this.game;
+    const p = this.slots[i];
+    if (!p || g.held) return;
+    this.slots[i] = null;
+    g.setHeld(p);
+    g.audio?.thud();
+    g.refreshStationUI();
+  }
+  onDown(ray) {
+    // click near a slot
+    const slots = this.game.room.props.shelfSlots;
+    let best = -1, bd = 0.3;
+    slots.forEach((s, i) => {
+      const d = ray.ray.distanceToPoint(s.clone().add(v3(0, 0.03, 0)));
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best < 0) return;
+    if (this.slots[best]) this.take(best);
+    else this.put(best);
+  }
+  workingPie() { return this.game.held || null; }
+}
+
 // ---------------- OVEN ----------------
 class OvenStation extends Station {
   constructor(game) {
     super(game, {
       id: 'oven', name: 'Oven', pos: v3(3.3, 0.9, -3.9),
-      view: { pos: v3(3.3, 1.45, -2.45), target: v3(3.3, 0.85, -3.9) },
+      view: { pos: v3(3.3, 1.45, -2.5), target: v3(3.3, 0.85, -3.9) },
     });
     this.decks = [null, null, null];
     const doors = game.room.props.ovenDecks;
@@ -351,21 +485,22 @@ class OvenStation extends Station {
       return m;
     });
   }
-  bakeRate(p) { return p.shape === 'square' ? 1 / 30 : 1 / 22; }
+  bakeRate(p) { return p.kind === 'knots' ? 1 / 16 : p.shape === 'square' ? 1 / 30 : p.personal ? 1 / 16 : 1 / 22; }
   canEnter() {
-    if (this.game.held && !this.game.held.stretchDone) return 'Stretch the dough before it goes in the oven.';
-    if (this.game.held && this.game.held.baked) return 'That one is already baked.';
+    const h = this.game.held;
+    if (h && !h.stretchDone) return h.kind === 'knots' ? 'Tie all the knots first.' : 'Stretch the dough before it goes in the oven.';
+    if (h && h.baked) return 'That one is already baked.';
     return true;
   }
   tools() {
     return this.decks.map((p, i) => ({
-      label: p ? `Deck ${i + 1}: pull ${pizza(p.targetPizzaId)?.name ?? 'pie'}${p.bake > 1.3 ? ' (burning!)' : p.bake >= 0.9 ? ' (ready)' : ''}` : `Deck ${i + 1}: ${this.game.held ? 'slide pie in' : 'empty'}`,
+      label: p ? `Deck ${i + 1}: pull ${item(p.targetPizzaId)?.name ?? 'pie'}${p.bake > 1.3 ? ' (burning!)' : p.bake >= 0.9 ? ' (ready)' : ''}` : `Deck ${i + 1}: ${this.game.held ? 'slide it in' : 'empty'}`,
       key: true, color: p ? '#e08a2e' : '#444', disabled: !p && !this.game.held,
       onClick: () => this.useDeck(i),
     }));
   }
   help() {
-    return this.game.held ? 'Click a deck (or press 1-3) to slide the pie in.' : 'Pull a pie when its meter is in the green zone. Pies keep baking while you walk away!';
+    return this.game.held ? 'Click a deck (or press 1-3) to slide it in.' : 'Pull it when its meter is in the green zone. The oven keeps baking while you walk away!';
   }
   useDeck(i) {
     const g = this.game;
@@ -407,46 +542,77 @@ class OvenStation extends Station {
 
 // ---------------- SERVE: box, plate ----------------
 class ServeStation extends Station {
-  constructor(game, cfg) { super(game, cfg); }
   canEnter() {
     const g = this.game;
-    if (!g.held) return `Bring a finished pie here to ${this.verb}.`;
-    if (!g.held.baked) return 'That pie has not been baked yet.';
+    if (!g.held) return `Bring finished food here to ${this.verb} it.`;
+    if (!g.held.baked) return 'That has not been baked yet.';
     return true;
   }
   tools() {
     const g = this.game;
     if (!g.held) return [];
-    const opts = g.orders.open.filter((o) => o.type === this.orderType);
-    if (!opts.length) return [{ label: `No ${this.orderType === 'togo' ? 'take-out' : 'dining room'} orders right now`, disabled: true, onClick() {} }];
+    const opts = g.orders.open.filter((o) => (this.orderType === 'togo' ? o.type === 'togo' : o.type === 'dine'));
+    if (!opts.length) return [{ label: `No ${this.orderType === 'togo' ? 'take-out' : 'dining room'} orders waiting`, disabled: true, onClick() {} }];
     const pid = g.held.targetPizzaId;
     opts.sort((a, b) => (b.id === g.held.orderId) - (a.id === g.held.orderId) || (b.pizzaId === pid) - (a.pizzaId === pid));
     return opts.map((o) => ({
-      label: `${this.verbCap} for #${o.id}: ${pizza(o.pizzaId).name}${o.pizzaId === pid ? '' : ' (different pie!)'}`,
+      label: `${this.verbCap} for #${o.id}: ${item(o.pizzaId).name}${o.pizzaId === pid ? '' : ' (different order!)'}`,
       key: true, color: o.pizzaId === pid ? '#3fbf5a' : '#d23c2c',
       onClick: () => this.game.serve(this.game.held, o),
     }));
   }
-  help() { return `Pick the order to ${this.verb} this pie for.`; }
+  help() { return `Pick the order to ${this.verb} this for.`; }
 }
 
-// ---------------- SLICE CASE ----------------
+// ---------------- CASH REGISTER ----------------
+class Register extends Station {
+  constructor(game) {
+    super(game, {
+      id: 'register', name: 'Cash register', pos: v3(-3.6, COUNTER.top + 0.2, CZ),
+      view: { pos: v3(-3.6, 1.8, -2.85), target: v3(-3.6, COUNTER.top + 0.15, -1.2) },
+    });
+  }
+  tools() {
+    const q = this.game.orders.atRegister;
+    if (!q.length) return [{ label: 'Nobody in line', disabled: true, onClick() {} }];
+    return q.map((o) => ({
+      label: o.type === 'soda' ? `Ring up #${o.id}: soda cup (free refills this visit) ${money(orderPrice(o))}` : `Ring up #${o.id}: ${item(o.pizzaId).name}${o.type === 'slice' ? ' slice' : ' (take-out)'}${o.soda ? ' + soda cup' : ''} ${money(orderPrice(o))}`,
+      key: true, color: '#3fbf8a', group: 'Customers in line',
+      onClick: () => this.game.orders.ringUp(o),
+    }));
+  }
+  help() { return 'Take the order and the money. Then make it while they wait at the counter.'; }
+}
+
+// ---------------- SLICE CASE (showcase) ----------------
 class SliceCase extends Station {
   constructor(game) {
     super(game, {
-      id: 'slice', name: 'Slice case', pos: v3(4.6, COUNTER.top + 0.2, 0.4),
-      view: { pos: v3(4.6, 1.95, -0.6), target: v3(4.6, COUNTER.top + 0.1, 0.4) },
+      id: 'slice', name: 'Slice case', pos: v3(4.6, COUNTER.top + 0.2, CZ),
+      view: { pos: v3(4.6, 1.95, -2.95), target: v3(4.6, COUNTER.top + 0.1, CZ) },
     });
-    this.stock = []; // {pizzaId, slices, quality, stars, group}
+    this.stock = []; // {pizzaId, slices, quality, stars, pie}
+  }
+  // every day starts with a cheese pie and a pepperoni pie in the case
+  stockStart(ids) {
+    for (const id of ids) {
+      const pz = pizza(id);
+      if (!pz || this.stock.length >= 3) continue;
+      const pie = makeReadyPie(pz);
+      this.stock.push({ pizzaId: id, slices: pie.slices(), quality: 1, stars: 3, pie });
+      this.game.scene.add(pie.group);
+      pie.group.scale.setScalar(0.5);
+    }
+    this.layout();
   }
   tools() {
     const g = this.game;
     const t = [];
     if (g.held) {
       const pz = pizza(g.held.targetPizzaId);
-      const ok = g.held.baked && pz && pz.price.slice != null && g.held.slices() > 0;
+      const ok = g.held.kind === 'pie' && g.held.baked && pz && pz.price.slice != null && g.held.slices() > 0;
       t.push({
-        label: ok ? `Load ${pz.name} (${g.held.slices()} slices)` : !g.held.baked ? 'Bake it first' : !pz || pz.price.slice == null ? 'Not sold by the slice' : 'Cut it first',
+        label: ok ? `Load ${pz.name} (${g.held.slices()} slices)` : g.held.kind === 'knots' ? 'Knots do not go in the case' : !g.held.baked ? 'Bake it first' : !pz || pz.price.slice == null ? 'Not sold by the slice' : 'Cut it first',
         key: true, disabled: !ok || this.stock.length >= 3, color: '#e6b422', group: 'Load', onClick: () => this.load(),
       });
     }
@@ -457,15 +623,14 @@ class SliceCase extends Station {
     for (const s of this.stock) t.push({ label: `${pizza(s.pizzaId).name}: ${s.slices} left`, disabled: true, group: 'In the case', onClick() {} });
     return t;
   }
-  help() { return 'Load cut pies into the case. Walk-up customers buy slices from it.'; }
+  help() { return 'Load cut pies into the case. Ring up slice customers at the register, then serve them here.'; }
   load() {
     const g = this.game;
     const pie = g.held;
     const pz = pizza(pie.targetPizzaId);
     const res = evaluate(pie, pz);
     g.setHeld(null);
-    const entry = { pizzaId: pz.id, slices: pie.slices(), quality: res.quality, stars: res.stars, pie };
-    this.stock.push(entry);
+    this.stock.push({ pizzaId: pz.id, slices: pie.slices(), quality: res.quality, stars: res.stars, pie });
     g.scene.add(pie.group);
     pie.group.scale.setScalar(0.5);
     this.layout();
@@ -474,17 +639,16 @@ class SliceCase extends Station {
     g.refreshStationUI();
   }
   layout() {
-    this.stock.forEach((s, i) => s.pie.group.position.set(4.2 + i * 0.4, COUNTER.top + 0.05, 0.4));
+    this.stock.forEach((s, i) => s.pie.group.position.set(4.2 + i * 0.4, COUNTER.top + 0.05, CZ));
   }
   serve(o, s) {
     const g = this.game;
     s.slices--;
     const pz = pizza(s.pizzaId);
-    const pay = pz.price.slice * (0.5 + 0.5 * s.quality);
     const tip = s.stars === 3 && o.timeLeft > o.patience * 0.5 ? 1 : 0;
-    g.orders.complete(o, pay, tip, s.stars);
-    g.addMoney(pay + tip);
-    g.hud.toast(`Sold a ${pz.name} slice: ${money(pay)}${tip ? ` + ${money(tip)} tip` : ''}`, 'good');
+    g.orders.complete(o, 0, tip, s.stars);
+    g.addMoney(tip);
+    g.hud.toast(`Served a ${pz.name} slice${tip ? ` (+${money(tip)} tip)` : ''}`, 'good');
     g.audio?.cash();
     if (s.slices <= 0) {
       s.pie.dispose();
@@ -498,11 +662,13 @@ class SliceCase extends Station {
 export function createStations(game) {
   const box = new ServeStation(game, {
     id: 'box', name: 'Box station', orderType: 'togo', verb: 'box', verbCap: 'Box it',
-    pos: v3(2.4, COUNTER.top + 0.1, 0.55), view: { pos: v3(2.4, 1.9, -0.5), target: v3(2.4, COUNTER.top, 0.45) },
+    pos: v3(2.4, COUNTER.top + 0.1, COUNTER.z1 - 0.1), view: { pos: v3(2.4, 1.9, -2.8), target: v3(2.4, COUNTER.top, CZ) },
   });
   const pass = new ServeStation(game, {
     id: 'pass', name: 'Pass (plates for the dining room)', orderType: 'dine', verb: 'plate', verbCap: 'Plate it',
-    pos: v3(-5.9, COUNTER.top + 0.05, 0.5), view: { pos: v3(-5.6, 1.9, -0.5), target: v3(-5.8, COUNTER.top, 0.45) },
+    pos: v3(-6.3, COUNTER.top + 0.05, COUNTER.z1 - 0.15), view: { pos: v3(-6.0, 1.9, -2.8), target: v3(-6.2, COUNTER.top, CZ) },
   });
-  return [new DoughStation(game), new MakeLine(game), new OvenStation(game), new FinishStation(game), box, pass, new SliceCase(game)];
+  return [new DoughStation(game), new MakeLine(game), new Shelf(game), new OvenStation(game), new FinishStation(game), new CuttingBoard(game), box, pass, new Register(game), new SliceCase(game)];
 }
+
+export { side };

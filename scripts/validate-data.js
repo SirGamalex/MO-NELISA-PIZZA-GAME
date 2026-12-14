@@ -4,18 +4,22 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const pizzas = JSON.parse(readFileSync(join(root, 'data/pizzas.json'), 'utf8')).pizzas;
+const menu = JSON.parse(readFileSync(join(root, 'data/pizzas.json'), 'utf8'));
+const pizzas = menu.pizzas;
+const sides = menu.sides || [];
 const ings = JSON.parse(readFileSync(join(root, 'data/ingredients.json'), 'utf8')).ingredients;
 const ingIds = new Set(ings.map((i) => i.id));
 const errors = [];
 const err = (m) => errors.push(m);
 
-if (pizzas.length !== 23) err(`Expected 23 pizzas, found ${pizzas.length}`);
+if (pizzas.length < 23) err(`Expected at least the 23 real menu pizzas, found ${pizzas.length}`);
 const ids = new Set();
 for (const p of pizzas) {
   const tag = `pizza "${p.id}"`;
   if (ids.has(p.id)) err(`${tag} is listed twice`);
   ids.add(p.id);
+  if (p.base && !['dough_ball', 'gf_dough', 'pan'].includes(p.base)) err(`${tag}: unknown base "${p.base}"`);
+  if (p.size && !['10in', '18in'].includes(p.size)) err(`${tag}: size must be 10in or 18in`);
   if (!['round', 'square'].includes(p.shape)) err(`${tag}: shape must be round or square`);
   if (!Number.isInteger(p.unlockDay) || p.unlockDay < 1) err(`${tag}: unlockDay must be a whole number >= 1`);
   if (typeof p.price?.pie18 !== 'number') err(`${tag}: missing price.pie18`);
@@ -31,10 +35,17 @@ for (const p of pizzas) {
   if (!okCut) err(`${tag}: cut ${r.cut} is not reachable for a ${p.shape} pie`);
 }
 if (!pizzas.some((p) => p.unlockDay === 1)) err('No pizza unlocks on day 1');
+for (const s of sides) {
+  const tag = `side "${s.id}"`;
+  if (ids.has(s.id)) err(`${tag} has the same id as a pizza`);
+  if (typeof s.price?.order !== 'number') err(`${tag}: missing price.order`);
+  if (!['inferred', 'confirmed'].includes(s.recipe?.status)) err(`${tag}: recipe.status must be inferred or confirmed`);
+  for (const id of s.recipe?.finish || []) if (!ingIds.has(id)) err(`${tag}: unknown ingredient "${id}"`);
+}
 
 if (errors.length) {
   console.error(`Data check FAILED:\n - ${errors.join('\n - ')}`);
   process.exit(1);
 }
 const inferred = pizzas.filter((p) => p.recipe.status === 'inferred').length;
-console.log(`Data OK: ${pizzas.length} pizzas (${inferred} inferred, ${pizzas.length - inferred} confirmed), ${ings.length} ingredients.`);
+console.log(`Data OK: ${pizzas.length} pizzas (${inferred} inferred, ${pizzas.length - inferred} confirmed), ${sides.length} sides, ${ings.length} ingredients.`);

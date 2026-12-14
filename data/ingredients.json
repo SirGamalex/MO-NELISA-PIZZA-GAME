@@ -1,48 +1,445 @@
 {
   "_about": "Everything that can go on a pie. 'paint' items are spread with the mouse and judged by coverage (0-1 of the pie inside the rim). 'pieces' items are dropped one click at a time and judged by count. 'rim' items are brushed on the crust edge. 'station' says where the bin lives: make_line (before the oven) or finish (after the oven). Colors are placeholders until photos arrive.",
   "ingredients": [
-    { "id": "red_sauce", "name": "Homemade Sauce", "kind": "sauce", "style": "paint", "station": "make_line", "color": "#b8321f", "min": 0.7 },
-    { "id": "crushed_tomato", "name": "Hand-Crushed Tomato", "kind": "sauce", "style": "paint", "station": "make_line", "color": "#c4402a", "min": 0.55 },
-    { "id": "vodka_sauce", "name": "Vodka Sauce", "kind": "sauce", "style": "paint", "station": "make_line", "color": "#e0794f", "min": 0.6 },
-    { "id": "bbq_sauce", "name": "BBQ Sauce", "kind": "sauce", "style": "paint", "station": "make_line", "color": "#5e2414", "min": 0.5 },
-    { "id": "buffalo_sauce", "name": "Buffalo Sauce", "kind": "sauce", "style": "paint", "station": "make_line", "color": "#e0561b", "min": 0.5 },
-    { "id": "olive_oil", "name": "Olive Oil", "kind": "sauce", "style": "paint", "station": "make_line", "color": "#d9c25a", "min": 0.4 },
-    { "id": "marsala_sauce", "name": "Marsala Sauce", "kind": "sauce", "style": "paint", "station": "make_line", "color": "#7a4a26", "min": 0.4 },
-
-    { "id": "shredded_mozz", "name": "Shredded Mozzarella", "kind": "cheese", "style": "paint", "station": "make_line", "color": "#f4ecc8", "min": 0.65 },
-    { "id": "fresh_mozz", "name": "Fresh Mozzarella", "kind": "cheese", "style": "pieces", "station": "make_line", "color": "#fbf8ee", "min": 7, "shape": "disc", "size": 0.11 },
-    { "id": "ricotta", "name": "Ricotta", "kind": "cheese", "style": "pieces", "station": "make_line", "color": "#ffffff", "min": 6, "shape": "blob", "size": 0.08 },
-    { "id": "grated_parm", "name": "Grated Parmesan", "kind": "cheese", "style": "paint", "station": "make_line", "color": "#eadb9c", "min": 0.3 },
-
-    { "id": "pepperoni", "name": "Pepperoni", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#9e2a1c", "min": 10, "shape": "disc", "size": 0.07 },
-    { "id": "sausage", "name": "Sausage", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#7b5034", "min": 8, "shape": "lump", "size": 0.045 },
-    { "id": "meatball", "name": "Meatball", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#5a3622", "min": 6, "shape": "ball", "size": 0.05 },
-    { "id": "ham", "name": "Ham", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#e39a9a", "min": 6, "shape": "square", "size": 0.07 },
-    { "id": "bacon", "name": "Bacon", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#a3402c", "min": 8, "shape": "strip", "size": 0.08 },
-    { "id": "fried_chicken", "name": "Fried Chicken", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#c98a3c", "min": 8, "shape": "lump", "size": 0.06 },
-    { "id": "grilled_chicken", "name": "Grilled Chicken", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#d8b884", "min": 8, "shape": "strip", "size": 0.07 },
-    { "id": "chicken_cutlet", "name": "Breaded Chicken Cutlet", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#b8782f", "min": 6, "shape": "square", "size": 0.09 },
-    { "id": "eggplant", "name": "Fried Eggplant", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#8a5a2b", "min": 7, "shape": "disc", "size": 0.09 },
-    { "id": "baked_ziti", "name": "Baked Ziti", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#e8b465", "min": 10, "shape": "strip", "size": 0.05 },
-    { "id": "peppers", "name": "Peppers", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#3f8f3a", "min": 8, "shape": "strip", "size": 0.06 },
-    { "id": "spinach", "name": "Spinach", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#2f6b2a", "min": 8, "shape": "leaf", "size": 0.06 },
-    { "id": "olives", "name": "Olives", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#2a2a2a", "min": 8, "shape": "ring", "size": 0.035 },
-    { "id": "mushrooms", "name": "Mushrooms", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#b59a7a", "min": 8, "shape": "disc", "size": 0.05 },
-    { "id": "caramelized_onions", "name": "Caramelized Onions", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#a7672b", "min": 8, "shape": "strip", "size": 0.05 },
-    { "id": "fresh_tomato", "name": "Fresh Tomato", "kind": "topping", "style": "pieces", "station": "make_line", "color": "#d8331f", "min": 7, "shape": "disc", "size": 0.09 },
-
-    { "id": "garlic_crust", "name": "Garlic Crust Brush", "kind": "crust", "style": "rim", "station": "make_line", "color": "#e9d27a", "min": 0.6 },
-    { "id": "sesame_crust", "name": "Sesame Seeds (crust)", "kind": "crust", "style": "rim", "station": "make_line", "color": "#f3e2b0", "min": 0.6 },
-
-    { "id": "basil", "name": "Fresh Basil", "kind": "finish", "style": "pieces", "station": "finish", "color": "#2e8b3a", "min": 5, "shape": "leaf", "size": 0.06 },
-    { "id": "hot_honey", "name": "Hot Honey", "kind": "finish", "style": "paint", "station": "finish", "color": "#e0a21a", "min": 0.15, "brush": 0.025 },
-    { "id": "balsamic_glaze", "name": "Balsamic Glaze", "kind": "finish", "style": "paint", "station": "finish", "color": "#3a1a12", "min": 0.12, "brush": 0.02 },
-    { "id": "ranch_drizzle", "name": "Ranch Drizzle", "kind": "finish", "style": "paint", "station": "finish", "color": "#f6f3e6", "min": 0.12, "brush": 0.02 },
-    { "id": "blue_cheese_drizzle", "name": "Blue Cheese Drizzle", "kind": "finish", "style": "paint", "station": "finish", "color": "#e6ecdf", "min": 0.12, "brush": 0.02 },
-    { "id": "caesar_dressing", "name": "Caesar Dressing", "kind": "finish", "style": "paint", "station": "finish", "color": "#efe2b8", "min": 0.12, "brush": 0.02 },
-    { "id": "romaine", "name": "Chopped Romaine", "kind": "finish", "style": "pieces", "station": "finish", "color": "#6fb04a", "min": 10, "shape": "leaf", "size": 0.07 },
-    { "id": "arugula", "name": "Arugula", "kind": "finish", "style": "pieces", "station": "finish", "color": "#3f7d2c", "min": 10, "shape": "leaf", "size": 0.06 },
-    { "id": "prosciutto", "name": "Prosciutto", "kind": "finish", "style": "pieces", "station": "finish", "color": "#d97a7a", "min": 6, "shape": "strip", "size": 0.1 },
-    { "id": "parm_shavings", "name": "Parmesan (finish)", "kind": "finish", "style": "paint", "station": "finish", "color": "#efe3b0", "min": 0.15, "brush": 0.03 }
+    {
+      "id": "red_sauce",
+      "name": "Homemade Sauce",
+      "kind": "sauce",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#b8321f",
+      "min": 0.7
+    },
+    {
+      "id": "crushed_tomato",
+      "name": "Hand-Crushed Tomato",
+      "kind": "sauce",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#c4402a",
+      "min": 0.55
+    },
+    {
+      "id": "vodka_sauce",
+      "name": "Vodka Sauce",
+      "kind": "sauce",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#e0794f",
+      "min": 0.6
+    },
+    {
+      "id": "bbq_sauce",
+      "name": "BBQ Sauce",
+      "kind": "sauce",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#5e2414",
+      "min": 0.5
+    },
+    {
+      "id": "buffalo_sauce",
+      "name": "Buffalo Sauce",
+      "kind": "sauce",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#e0561b",
+      "min": 0.5
+    },
+    {
+      "id": "olive_oil",
+      "name": "Olive Oil",
+      "kind": "sauce",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#d9c25a",
+      "min": 0.4
+    },
+    {
+      "id": "marsala_sauce",
+      "name": "Marsala Sauce",
+      "kind": "sauce",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#7a4a26",
+      "min": 0.4
+    },
+    {
+      "id": "shredded_mozz",
+      "name": "Shredded Mozzarella",
+      "kind": "cheese",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#f4ecc8",
+      "min": 0.65
+    },
+    {
+      "id": "fresh_mozz",
+      "name": "Fresh Mozzarella",
+      "kind": "cheese",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#fbf8ee",
+      "min": 7,
+      "shape": "disc",
+      "size": 0.11
+    },
+    {
+      "id": "ricotta",
+      "name": "Ricotta",
+      "kind": "cheese",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#ffffff",
+      "min": 6,
+      "shape": "blob",
+      "size": 0.08
+    },
+    {
+      "id": "grated_parm",
+      "name": "Grated Parmesan",
+      "kind": "cheese",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#eadb9c",
+      "min": 0.3
+    },
+    {
+      "id": "vegan_mozz",
+      "name": "Vegan Mozzarella",
+      "kind": "cheese",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#f7f1d8",
+      "min": 0.65
+    },
+    {
+      "id": "vegan_ricotta",
+      "name": "Vegan Ricotta",
+      "kind": "cheese",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#fdfcf5",
+      "min": 5,
+      "shape": "blob",
+      "size": 0.07
+    },
+    {
+      "id": "vegan_grated",
+      "name": "Vegan Grated Cheese",
+      "kind": "cheese",
+      "style": "paint",
+      "station": "make_line",
+      "color": "#efe6c0",
+      "min": 0.3
+    },
+    {
+      "id": "pepperoni",
+      "name": "Pepperoni",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#9e2a1c",
+      "min": 10,
+      "shape": "disc",
+      "size": 0.07
+    },
+    {
+      "id": "sausage",
+      "name": "Sausage",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#7b5034",
+      "min": 8,
+      "shape": "lump",
+      "size": 0.045
+    },
+    {
+      "id": "meatball",
+      "name": "Meatball",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#5a3622",
+      "min": 6,
+      "shape": "ball",
+      "size": 0.05
+    },
+    {
+      "id": "ham",
+      "name": "Ham",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#e39a9a",
+      "min": 6,
+      "shape": "square",
+      "size": 0.07
+    },
+    {
+      "id": "bacon",
+      "name": "Bacon",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#a3402c",
+      "min": 8,
+      "shape": "strip",
+      "size": 0.08
+    },
+    {
+      "id": "fried_chicken",
+      "name": "Fried Chicken",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#c98a3c",
+      "min": 8,
+      "shape": "lump",
+      "size": 0.06
+    },
+    {
+      "id": "grilled_chicken",
+      "name": "Grilled Chicken",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#d8b884",
+      "min": 8,
+      "shape": "strip",
+      "size": 0.07
+    },
+    {
+      "id": "chicken_cutlet",
+      "name": "Breaded Chicken Cutlet",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#b8782f",
+      "min": 6,
+      "shape": "square",
+      "size": 0.09
+    },
+    {
+      "id": "eggplant",
+      "name": "Fried Eggplant",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#8a5a2b",
+      "min": 7,
+      "shape": "disc",
+      "size": 0.09
+    },
+    {
+      "id": "baked_ziti",
+      "name": "Baked Ziti",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#e8b465",
+      "min": 10,
+      "shape": "strip",
+      "size": 0.05
+    },
+    {
+      "id": "peppers",
+      "name": "Peppers",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#3f8f3a",
+      "min": 8,
+      "shape": "strip",
+      "size": 0.06
+    },
+    {
+      "id": "spinach",
+      "name": "Spinach",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#2f6b2a",
+      "min": 8,
+      "shape": "leaf",
+      "size": 0.06
+    },
+    {
+      "id": "olives",
+      "name": "Olives",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#2a2a2a",
+      "min": 8,
+      "shape": "ring",
+      "size": 0.035
+    },
+    {
+      "id": "mushrooms",
+      "name": "Mushrooms",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#b59a7a",
+      "min": 8,
+      "shape": "disc",
+      "size": 0.05
+    },
+    {
+      "id": "caramelized_onions",
+      "name": "Caramelized Onions",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#a7672b",
+      "min": 8,
+      "shape": "strip",
+      "size": 0.05
+    },
+    {
+      "id": "fresh_tomato",
+      "name": "Fresh Tomato",
+      "kind": "topping",
+      "style": "pieces",
+      "station": "make_line",
+      "color": "#d8331f",
+      "min": 7,
+      "shape": "disc",
+      "size": 0.09
+    },
+    {
+      "id": "garlic_crust",
+      "name": "Garlic Crust Brush",
+      "kind": "crust",
+      "style": "rim",
+      "station": "make_line",
+      "color": "#e9d27a",
+      "min": 0.6
+    },
+    {
+      "id": "sesame_crust",
+      "name": "Sesame Seeds (crust)",
+      "kind": "crust",
+      "style": "rim",
+      "station": "make_line",
+      "color": "#f3e2b0",
+      "min": 0.6
+    },
+    {
+      "id": "basil",
+      "name": "Fresh Basil",
+      "kind": "finish",
+      "style": "pieces",
+      "station": "finish",
+      "color": "#2e8b3a",
+      "min": 5,
+      "shape": "leaf",
+      "size": 0.06
+    },
+    {
+      "id": "hot_honey",
+      "name": "Hot Honey",
+      "kind": "finish",
+      "style": "paint",
+      "station": "finish",
+      "color": "#e0a21a",
+      "min": 0.15,
+      "brush": 0.025
+    },
+    {
+      "id": "balsamic_glaze",
+      "name": "Balsamic Glaze",
+      "kind": "finish",
+      "style": "paint",
+      "station": "finish",
+      "color": "#3a1a12",
+      "min": 0.12,
+      "brush": 0.02
+    },
+    {
+      "id": "ranch_drizzle",
+      "name": "Ranch Drizzle",
+      "kind": "finish",
+      "style": "paint",
+      "station": "finish",
+      "color": "#f6f3e6",
+      "min": 0.12,
+      "brush": 0.02
+    },
+    {
+      "id": "blue_cheese_drizzle",
+      "name": "Blue Cheese Drizzle",
+      "kind": "finish",
+      "style": "paint",
+      "station": "finish",
+      "color": "#e6ecdf",
+      "min": 0.12,
+      "brush": 0.02
+    },
+    {
+      "id": "caesar_dressing",
+      "name": "Caesar Dressing",
+      "kind": "finish",
+      "style": "paint",
+      "station": "finish",
+      "color": "#efe2b8",
+      "min": 0.12,
+      "brush": 0.02
+    },
+    {
+      "id": "romaine",
+      "name": "Chopped Romaine",
+      "kind": "finish",
+      "style": "pieces",
+      "station": "finish",
+      "color": "#6fb04a",
+      "min": 10,
+      "shape": "leaf",
+      "size": 0.07
+    },
+    {
+      "id": "arugula",
+      "name": "Arugula",
+      "kind": "finish",
+      "style": "pieces",
+      "station": "finish",
+      "color": "#3f7d2c",
+      "min": 10,
+      "shape": "leaf",
+      "size": 0.06
+    },
+    {
+      "id": "prosciutto",
+      "name": "Prosciutto",
+      "kind": "finish",
+      "style": "pieces",
+      "station": "finish",
+      "color": "#d97a7a",
+      "min": 6,
+      "shape": "strip",
+      "size": 0.1
+    },
+    {
+      "id": "parm_shavings",
+      "name": "Parmesan (finish)",
+      "kind": "finish",
+      "style": "paint",
+      "station": "finish",
+      "color": "#efe3b0",
+      "min": 0.15,
+      "brush": 0.03
+    },
+    {
+      "id": "garlic_oil",
+      "name": "Garlic Oil",
+      "kind": "finish",
+      "style": "paint",
+      "station": "finish",
+      "color": "#e8cf6a",
+      "min": 0.4,
+      "brush": 0.06
+    }
   ]
 }

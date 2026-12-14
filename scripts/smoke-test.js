@@ -1,5 +1,6 @@
-// Headless smoke test: builds nothing itself (run `vite build` first), serves dist/,
-// opens the game in Chrome, makes one Neapolitan pie end to end, and fails on any console error.
+// Headless smoke test (run `vite build` first). Serves dist/, opens the game in Chrome and plays:
+// new save slot -> tutorial (register, cheese pie, landing shelf, cutting board, slice) -> Day 1 with
+// garlic knots and hired workers -> end of day and save. Fails on any console error.
 // Uses your installed Google Chrome (or set CHROME_PATH). Works on Windows, Mac and Linux.
 import { preview } from 'vite';
 import { tmpdir } from 'node:os';
@@ -32,132 +33,130 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url);
+await page.evaluate(() => localStorage.clear());
+await page.reload();
 await page.waitForFunction(() => window.__game, null, { timeout: 15000 });
 const shots = tmpdir();
 await page.screenshot({ path: join(shots, 'monelisa-title.png') });
-await page.click('#btn-start');
-await page.waitForTimeout(500);
+await page.click('.slot button');
+await page.fill('#name-input', 'Tester');
+await page.click('#btn-create');
+await page.waitForTimeout(400);
 
-const result = await page.evaluate(async () => {
+const helpers = `
   const g = window.__game;
-  const THREE_V = g.camera.position.constructor;
+  g.pad.active = true; // headless Chrome has no pointer lock; act like a controller player so nothing auto-pauses
+  const V = g.camera.position.constructor;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  g.paused = false;
-  g.pause(false);
-  g.mode = 'walk';
-  const o = g.orders.spawn();
-  o.pizzaId = 'neapolitan';
   const st = (id) => g.stations.find((s) => s.id === id);
   const ray = (pie, u, v) => {
-    const wp = new THREE_V();
+    const wp = new V();
     pie.group.getWorldPosition(wp);
-    wp.x += u * pie.size;
-    wp.z += v * pie.size;
+    wp.x += u * pie.size; wp.z += v * pie.size;
     wp.y += pie.stretchDone ? pie.topY : 0.02;
     wp.project(g.camera);
     g.raycaster.setFromCamera({ x: wp.x, y: wp.y }, g.camera);
     return g.raycaster;
   };
-  const enter = async (id) => { g.enterStation(st(id)); await wait(700); return st(id); };
-  const leave = async () => { g.exitStation(); await wait(700); g.mode = 'walk'; };
-  const log = [];
-
-  // 1. dough
-  g.target = { pizzaId: 'neapolitan', orderId: o.id };
-  const dough = await enter('dough');
-  dough.take('dough_ball');
-  dough.flour();
-  const pie = dough.pie;
-  dough.onDown(ray(pie, 0, 0));
-  for (let pass = 0; pass < 40 && !pie.stretchDone; pass++) {
-    dough.onDown(ray(pie, 0.1, 0));
-    for (let a = 0; a < Math.PI * 2; a += 0.08) {
-      const r = Math.min(0.9, 0.45 + pass * 0.03);
-      dough.onMove(ray(pie, Math.cos(a) * r, Math.sin(a) * r));
+  const enter = async (id) => { g.enterStation(st(id)); await wait(650); if (g.active?.id !== id) throw new Error('could not enter ' + id); return st(id); };
+  const leave = async () => { g.exitStation(); await wait(650); g.mode = 'walk'; g.paused = false; };
+  const stretch = (d, pie) => {
+    d.onDown(ray(pie, 0, 0));
+    for (let pass = 0; pass < 40 && !pie.stretchDone; pass++) {
+      d.onDown(ray(pie, 0.1, 0));
+      for (let a = 0; a < Math.PI * 2; a += 0.06) {
+        const e = pie.shape === 'square' ? 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) : 1;
+        const r = Math.min(0.92, 0.45 + pass * 0.03) * e;
+        d.onMove(ray(pie, Math.cos(a) * r, Math.sin(a) * r));
+      }
+      d.onUp();
     }
-    dough.onUp();
-  }
-  log.push(`stretched=${pie.stretchDone} centerFirst=${pie.centerFirst} rim=${pie.rimDamage.toFixed(2)}`);
-  await leave();
-  if (g.held !== pie) throw new Error('Pie was not carried from the dough station');
+  };
+  const spread = (m, pie, ing) => {
+    m.selected = ing; m.onDown(ray(pie, 0, 0));
+    for (let y = -0.85; y <= 0.85; y += 0.05) for (let x = -0.85; x <= 0.85; x += 0.05) if (pie.inside(x, y)) m.onMove(ray(pie, x, y));
+    m.onUp();
+  };
+`;
 
-  // 2. make line: sauce then cheese
-  const make = await enter('make');
-  for (const ing of ['red_sauce', 'shredded_mozz']) {
-    make.selected = ing;
-    make.onDown(ray(pie, 0, 0));
-    for (let y = -0.85; y <= 0.85; y += 0.05) for (let x = -0.85; x <= 0.85; x += 0.05) if (Math.hypot(x, y) < 0.84) make.onMove(ray(pie, x, y));
-    make.onUp();
-  }
-  log.push(`sauce=${pie.coverage('red_sauce').toFixed(2)} cheese=${pie.coverage('shredded_mozz').toFixed(2)}`);
+const tut = await page.evaluate(`(async () => { ${helpers}
+  const log = [];
+  try {
+  g.mode = 'walk'; g.paused = false;
+  if (!g.tutorial) throw new Error('tutorial did not start for a new save');
+  g.camera.position.x += 1.5; await wait(300);
+  const o = g.tutorial.order;
+  await enter('register'); st('register').tools()[0].onClick(); await leave();
+  log.push('rang up: ' + o.status + ' money ' + g.save.money.toFixed(2));
+  g.target = { pizzaId: 'neapolitan', orderId: o.id };
+  const d = await enter('dough'); d.take('dough_ball'); d.flour(); const pie = d.pie; stretch(d, pie); await leave();
+  const m = await enter('make'); spread(m, pie, 'red_sauce'); spread(m, pie, 'shredded_mozz'); await leave();
+  const sh = await enter('shelf'); sh.put(0); const parked = sh.slots[0] === pie && !g.held; sh.take(0); await leave();
+  log.push('shelf ok: ' + parked);
+  const ov = await enter('oven'); ov.useDeck(0); pie.setBake(1.0); await wait(200); ov.useDeck(0); await leave();
+  const cut = await enter('cut');
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; cut.onDown(ray(pie, -Math.cos(a) * .95, -Math.sin(a) * .95)); cut.onUp(ray(pie, Math.cos(a) * .95, Math.sin(a) * .95)); }
+  log.push('slices on cutting board: ' + pie.slices());
   await leave();
-
-  // 3. oven
-  const oven = await enter('oven');
-  oven.useDeck(0);
-  pie.setBake(0.98);
+  await enter('box'); log.push('box tools: ' + st('box').tools().map((t) => t.label).join(' / ') + ' held=' + !!g.held + ' baked=' + g.held?.baked + ' status=' + o.status); const bt = st('box').tools().find((t) => t.label.includes('#' + o.id)); if (!bt) return { log, final: false, orderDone: false }; bt.onClick(); await wait(700); g.mode = 'walk';
+  log.push('cheese pie: ' + o.status + ' money ' + g.save.money.toFixed(2));
   await wait(300);
-  oven.useDeck(0);
-  log.push(`bake=${pie.bake.toFixed(2)} baked=${pie.baked}`);
-  await leave();
+  log.push('tutorial step ' + g.tutorial.step + ' mode ' + g.mode + ' paused ' + g.paused);
+  const so = g.tutorial.sliceOrder;
+  await enter('register'); st('register').tools()[0].onClick(); await leave();
+  await enter('slice'); st('slice').tools().find((t) => t.label.startsWith('Serve')).onClick(); await leave();
+  await wait(300);
+  log.push('slice: ' + so.status + ' final=' + g.tutorial.isFinal);
+  return { log, final: g.tutorial.isFinal, orderDone: o.status === 'done' };
+  } catch (e) { log.push('ERROR ' + e.stack); return { log, final: false, orderDone: false }; }
+})()`);
+console.log(tut.log.join('\n'));
+await page.screenshot({ path: join(shots, 'monelisa-tutorial-end.png') });
 
-  // 4. cut
-  const fin = await enter('finish');
-  fin.selected = 'wheel';
-  for (let k = 0; k < 4; k++) {
-    const a = (k * Math.PI) / 4;
-    const s = ray(pie, -Math.cos(a) * 0.95, -Math.sin(a) * 0.95);
-    fin.onDown(s);
-    const e = ray(pie, Math.cos(a) * 0.95, Math.sin(a) * 0.95);
-    fin.onMove(e);
-    fin.onUp(ray(pie, Math.cos(a) * 0.95, Math.sin(a) * 0.95));
-  }
-  log.push(`slices=${pie.slices()}`);
+const day = await page.evaluate(`(async () => { ${helpers}
+  const log = [];
+  g.endTutorial(true); await wait(300);
+  g.mode = 'walk'; g.paused = false;
+  log.push('day ' + g.orders.day + ' slice case: ' + g.sliceCase.stock.map((s) => s.pizzaId + ' x' + s.slices).join(', '));
+  if (g.sliceCase.stock.length !== 2) throw new Error('slice case should start with 2 pies');
+  const k = g.orders.spawn({ type: 'togo', pizzaId: 'garlic_knots', soda: true });
+  await enter('register'); st('register').tools().find((t) => t.label.includes('#' + k.id)).onClick(); await leave();
+  g.target = { pizzaId: 'garlic_knots', orderId: k.id };
+  const d = await enter('dough'); d.take('knots'); d.flour(); const t = d.pie;
+  for (let i = 1; i < t.count; i++) { const u = -0.9 + (1.8 * i) / t.count; d.onDown(ray(t, u, -0.8)); d.onUp(ray(t, u, 0.8)); }
+  for (const c of t.pieceCenters()) { d.onDown(ray(t, c, 0)); d.onUp(); }
+  log.push('knots tied: ' + t.tied.length + ' ready=' + t.stretchDone);
   await leave();
-
-  // 5. serve
+  const ov = await enter('oven'); ov.useDeck(1); t.setBake(1); ov.useDeck(1); await leave();
+  const f = await enter('finish');
+  for (const ing of ['garlic_oil', 'parm_shavings']) { f.selected = ing; f.onDown(ray(t, -0.6, -0.3)); for (let u = -0.7; u <= 0.7; u += 0.05) for (const v of [-0.3, 0.3]) f.onMove(ray(t, u, v)); f.onUp(); }
+  await leave();
   const before = g.save.money;
-  const servId = o.type === 'dine' ? 'pass' : o.type === 'togo' ? 'box' : null;
-  if (servId) {
-    await enter(servId);
-    const tool = st(servId).tools().find((t) => t.label.includes(`#${o.id}`));
-    tool.onClick();
-    await wait(700);
-  } else {
-    o.type = 'togo';
-    await enter('box');
-    st('box').tools()[0].onClick();
-    await wait(700);
+  await enter('box'); st('box').tools().find((x) => x.label.includes('#' + k.id)).onClick(); await wait(700); g.mode = 'walk';
+  log.push('knots: ' + k.status + ' tip ' + (g.save.money - before).toFixed(2));
+  g.setWorkers(2);
+  log.push('workers: ' + g.workers.list.length);
+  g.workedToday = 2;
+  for (let i = 0; i < 2000 && g.mode !== 'summary'; i++) {
+    g.orders.update(0.5); g.customers.update(0.5, g.camera); g.workers.update(0.5);
+    for (const s of g.stations) s.update(0.5);
+    if (g.orders.dayOver && g.orders.active.length === 0) g.endDay();
   }
-  log.push(`money ${before.toFixed(2)} -> ${g.save.money.toFixed(2)} status=${o.status}`);
-  return { log, earned: g.save.money - before, status: o.status };
-});
-await page.screenshot({ path: join(shots, 'monelisa-served.png') });
-
-// Fast-forward the rest of the day: customers come and go, the day ends, progress saves.
-const dayEnd = await page.evaluate(async () => {
-  const g = window.__game;
-  g.mode = 'walk';
-  for (let i = 0; i < 800 && g.mode !== 'summary'; i++) {
-    g.orders.update(1);
-    g.customers.update(1, g.camera);
-    if (g.orders.dayOver && g.orders.open.length === 0) g.endDay();
-  }
-  const saved = JSON.parse(localStorage.getItem('monelisa-pizza-save-v1') || '{}');
-  return { mode: g.mode, savedDay: saved.day, summary: document.getElementById('summary').style.display };
-});
-console.log(`day end: mode=${dayEnd.mode} savedDay=${dayEnd.savedDay}`);
-if (dayEnd.mode !== 'summary' || dayEnd.savedDay !== 2) errors.push('Day did not end and save correctly');
-console.log(result.log.join('\n'));
+  const saved = JSON.parse(localStorage.getItem('monelisa-pizza-slot-0') || '{}');
+  log.push('summary: ' + g.mode + ' saved day ' + saved.day + ' name ' + saved.name + ' wages ' + g.orders.stats.wages + ' served ' + g.orders.stats.served + ' missed ' + g.orders.stats.missed);
+  return { log, knots: k.status, mode: g.mode, savedDay: saved.day, served: g.orders.stats.served };
+})()`);
+console.log(day.log.join('\n'));
+await page.screenshot({ path: join(shots, 'monelisa-summary.png') });
 await browser.close();
 await server.close();
 
+if (!tut.final || !tut.orderDone) errors.push('Tutorial did not reach its last step');
+if (day.knots !== 'done') errors.push('Garlic knots order was not served');
+if (day.mode !== 'summary' || day.savedDay !== 2) errors.push('Day did not end and save correctly');
+if (day.served < 2) errors.push('Workers did not serve anyone during the day');
 if (errors.length) {
-  console.error(`Console errors:\n - ${errors.join('\n - ')}`);
-  process.exit(1);
-}
-if (result.status !== 'done' || result.earned <= 0) {
-  console.error('Smoke test FAILED: the test pie was not served for money.');
+  console.error(`Smoke test FAILED:\n - ${errors.join('\n - ')}`);
   process.exit(1);
 }
 console.log(`Smoke test OK. Screenshots in ${shots}`);

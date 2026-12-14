@@ -2,8 +2,11 @@
 import * as THREE from 'three';
 import { tex, textSignTexture } from './textures.js';
 
-export const ROOM = { minX: -7, maxX: 7, minZ: -5, maxZ: 5, height: 3.4 };
-export const COUNTER = { x0: -7, x1: 5.4, z0: 0.02, z1: 0.78, top: 1.05 };
+export const ROOM = { minX: -7, maxX: 7, minZ: -5, maxZ: 2.6, height: 3.4 };
+// Front counter sits close to the make line and oven (about 1.8 m of walkway behind it).
+export const COUNTER = { x0: -7, x1: 5.4, z0: -2.3, z1: -1.55, top: 1.05 };
+export const DOORWAY = { z0: -0.9, z1: 1.6 }; // left wall, into the dining room
+export const DINING = { x0: -15, x1: -7 };
 export const BACK = { top: 0.92 };
 
 const mats = {};
@@ -41,10 +44,11 @@ export function buildRoom(scene) {
   // Floor & ceiling
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
   floor.rotation.x = -Math.PI / 2;
+  floor.position.z = (ROOM.minZ + ROOM.maxZ) / 2;
   room.add(floor);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), tinMat);
   ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = H;
+  ceil.position.set(0, H, (ROOM.minZ + ROOM.maxZ) / 2);
   room.add(ceil);
 
   // Walls: back, left (with doorway to dining room), right, front (windows + door)
@@ -75,9 +79,9 @@ export function buildRoom(scene) {
     return g;
   }
   wall(0, ROOM.minZ, W, 0, { noBrick: true }); // back wall is kitchen side
-  wall(ROOM.maxX, 0, D, -Math.PI / 2);
+  wall(ROOM.maxX, (ROOM.minZ + ROOM.maxZ) / 2, D, -Math.PI / 2);
   // left wall pieces around the doorway (z 1.4..3.4)
-  const doorZ0 = 1.4, doorZ1 = 3.4;
+  const doorZ0 = DOORWAY.z0, doorZ1 = DOORWAY.z1;
   const leftA = doorZ0 - ROOM.minZ;
   wall(ROOM.minX, ROOM.minZ + leftA / 2, leftA, Math.PI / 2);
   const leftB = ROOM.maxZ - doorZ1;
@@ -86,7 +90,6 @@ export function buildRoom(scene) {
   lintel.position.set(ROOM.minX, 2.4 + (H - 2.4) / 2, (doorZ0 + doorZ1) / 2);
   lintel.rotation.y = Math.PI / 2;
   room.add(lintel);
-  colliders.push({ x0: ROOM.minX - 1, x1: ROOM.minX + 0.05, z0: doorZ0, z1: doorZ1 }); // can look, can't walk in
 
   // Front wall: brick wainscot, big windows, door
   const front = new THREE.Group();
@@ -151,7 +154,7 @@ export function buildRoom(scene) {
   colliders.push({ x0: COUNTER.x0, x1: COUNTER.x1, z0: COUNTER.z0, z1: COUNTER.z1 + 0.15 });
 
   // Stools: white ladder-back with black seats (customer side)
-  for (let i = 0; i < 7; i++) room.add(makeStool(-4.8 + i * 1.35, 1.35, white, black));
+  for (let i = 0; i < 7; i++) room.add(makeStool(-4.6 + i * 1.3, COUNTER.z1 + 0.55, white, black));
 
   // ---- BACK COUNTER: dough bench + make line ----
   box(3.2, BACK.top, 0.8, cherry, -4.8, BACK.top / 2, -4.55, room); // dough bench base
@@ -209,16 +212,16 @@ export function buildRoom(scene) {
     for (let i = 0; i < 9; i++) box(0.5, 0.05, 0.5, boxMat, 5.0 + s * 0.6, 0.03 + i * 0.055, -4.5, room);
   }
   colliders.push({ x0: 4.7, x1: 6.9, z0: -5, z1: -4.2 });
-  for (let i = 0; i < 6; i++) box(0.48, 0.05, 0.48, boxMat, 2.4, COUNTER.top + 0.03 + i * 0.055, 0.62, room);
+  for (let i = 0; i < 6; i++) box(0.48, 0.05, 0.48, boxMat, 2.4, COUNTER.top + 0.03 + i * 0.055, COUNTER.z1 - 0.1, room);
   for (let i = 0; i < 8; i++) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.015, 20), white);
-    p.position.set(-5.9, COUNTER.top + 0.01 + i * 0.016, 0.55);
+    p.position.set(-6.3, COUNTER.top + 0.01 + i * 0.016, COUNTER.z1 - 0.15);
     room.add(p);
   }
 
   // Slice case (glass) on the front counter
   const sc = new THREE.Group();
-  sc.position.set(4.6, COUNTER.top, 0.4);
+  sc.position.set(4.6, COUNTER.top, (COUNTER.z0 + COUNTER.z1) / 2);
   room.add(sc);
   box(1.3, 0.04, 0.62, steel, 0, 0.02, 0, sc);
   box(1.3, 0.03, 0.62, steel, 0, 0.5, 0, sc);
@@ -232,14 +235,68 @@ export function buildRoom(scene) {
   sc.add(caseLight);
   props.sliceCase = sc;
 
+  // Landing shelf between the make line and the oven: set pies down here (2 tiers)
+  box(1.1, BACK.top, 0.8, steel, 1.35, BACK.top / 2, -4.55, room);
+  colliders.push({ x0: 0.75, x1: 1.95, z0: -5, z1: -4.1 });
+  box(1.1, 0.03, 0.5, steel, 1.35, BACK.top + 0.5, -4.7, room);
+  for (const x of [0.85, 1.85]) box(0.03, 0.5, 0.03, steel, x, BACK.top + 0.25, -4.48, room);
+  const heat = new THREE.PointLight('#ffb070', 0.5, 1.2);
+  heat.position.set(1.35, BACK.top + 0.45, -4.5);
+  room.add(heat);
+  props.shelfSlots = [
+    new THREE.Vector3(1.08, BACK.top + 0.01, -4.45), new THREE.Vector3(1.62, BACK.top + 0.01, -4.45),
+    new THREE.Vector3(1.08, BACK.top + 0.52, -4.7), new THREE.Vector3(1.62, BACK.top + 0.52, -4.7),
+  ];
+
+  // Cutting board on the front counter
+  box(0.6, 0.025, 0.55, std({ color: '#c89a5a', roughness: 0.8 }), 1.2, COUNTER.top + 0.012, (COUNTER.z0 + COUNTER.z1) / 2, room);
+
+  // Soda fountain (customer side, right wall): $5 cup, free refills for that visit
+  const fountain = new THREE.Group();
+  fountain.position.set(ROOM.maxX - 0.45, 0, 0.4);
+  fountain.rotation.y = -Math.PI / 2;
+  room.add(fountain);
+  box(1.3, 0.9, 0.6, steel, 0, 0.45, 0, fountain); // cabinet
+  box(1.2, 0.75, 0.45, std({ color: '#1f2a44' }), 0, 1.3, -0.05, fountain); // dispenser
+  const flavorCols = ['#5a2a14', '#c9b8a0', '#7fd36a', '#f39a2a', '#6a3a1a', '#e8d080', '#8a5a2a', '#f4e86a'];
+  flavorCols.forEach((c, i) => {
+    box(0.11, 0.16, 0.02, std({ color: c, emissive: c, emissiveIntensity: 0.25 }), -0.5 + i * 0.143, 1.45, 0.18, fountain);
+    box(0.03, 0.06, 0.04, black, -0.5 + i * 0.143, 1.0, 0.16, fountain);
+  });
+  for (let i = 0; i < 6; i++) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.13, 10), white);
+    cup.position.set(0.5, 0.97 + i * 0.03, 0.1);
+    fountain.add(cup);
+  }
+  const fsign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.28), new THREE.MeshBasicMaterial({ map: textSignTexture('SODA $5', 'free refills today', '#1f2a44') }));
+  fsign.position.set(0, 1.85, 0.2);
+  fountain.add(fsign);
+  colliders.push({ x0: ROOM.maxX - 0.8, x1: ROOM.maxX, z0: -0.3, z1: 1.1 });
+  props.fountainSpot = new THREE.Vector3(ROOM.maxX - 1.15, 0, 0.4);
+
+  // Cash register on the front counter
+  const reg = new THREE.Group();
+  reg.position.set(-3.6, COUNTER.top, (COUNTER.z0 + COUNTER.z1) / 2);
+  room.add(reg);
+  box(0.42, 0.1, 0.38, black, 0, 0.05, 0, reg); // drawer
+  box(0.36, 0.08, 0.26, std({ color: '#2a2a2a' }), 0, 0.14, 0.02, reg); // keys
+  const screen = box(0.3, 0.2, 0.03, std({ color: '#1a1a1a' }), 0, 0.3, -0.1, reg);
+  screen.rotation.x = -0.25;
+  const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.16), new THREE.MeshBasicMaterial({ color: '#3fbf8a' }));
+  disp.position.set(0, 0.3, -0.12);
+  disp.rotation.set(-0.25, Math.PI, 0);
+  reg.add(disp);
+  box(0.04, 0.12, 0.04, black, 0, 0.18, -0.1, reg);
+  props.register = reg;
+
   // Ticket rail above the counter
-  box(1.6, 0.04, 0.04, steel, -3.2, 1.95, 0.05, room);
+  box(1.6, 0.04, 0.04, steel, -1.6, 2.0, COUNTER.z0 + 0.05, room);
   props.ticketRail = new THREE.Group();
-  props.ticketRail.position.set(-3.2, 1.95, 0.08);
+  props.ticketRail.position.set(-1.6, 2.0, COUNTER.z0 + 0.08);
   room.add(props.ticketRail);
 
   // Ceiling fans
-  for (const [x, z] of [[-3, -1.5], [3, -1], [-1, 3]]) {
+  for (const [x, z] of [[-3, -3.2], [3, -3.2], [-2, 0.6], [3, 0.6], [-11, -1.2]]) {
     const fan = new THREE.Group();
     fan.position.set(x, H - 0.45, z);
     box(0.03, 0.4, 0.03, black, 0, 0.25, 0, fan);
@@ -258,53 +315,76 @@ export function buildRoom(scene) {
     animated.push((dt) => (blades.rotation.y += dt * 2.6));
   }
 
-  // Dining room seen through the doorway (not walkable)
+  // Dining room through the doorway (walkable). Look is a placeholder until photos arrive.
+  const dW = DINING.x1 - DINING.x0, dD = ROOM.maxZ - ROOM.minZ;
   const dining = new THREE.Group();
-  dining.position.set(ROOM.minX - 4, 0, 0);
+  dining.position.set((DINING.x0 + DINING.x1) / 2, 0, (ROOM.minZ + ROOM.maxZ) / 2);
   room.add(dining);
-  const dfloor = new THREE.Mesh(new THREE.PlaneGeometry(8, 10), floorMat);
+  const dfloor = new THREE.Mesh(new THREE.PlaneGeometry(dW, dD), floorMat);
   dfloor.rotation.x = -Math.PI / 2;
   dining.add(dfloor);
-  const dceil = new THREE.Mesh(new THREE.PlaneGeometry(8, 10), tinMat);
+  const dceil = new THREE.Mesh(new THREE.PlaneGeometry(dW, dD), tinMat);
   dceil.rotation.x = Math.PI / 2;
   dceil.position.y = H;
   dining.add(dceil);
-  const dwall = new THREE.Mesh(new THREE.BoxGeometry(0.1, H, 10), std({ color: '#e7dcc6' }));
-  dwall.position.set(-4, H / 2, 0);
-  dining.add(dwall);
-  for (const z of [-4.95, 4.95]) {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(8, H, 0.1), std({ color: '#e7dcc6' }));
+  const dWallMat = std({ color: '#e7dcc6' });
+  const dw = new THREE.Mesh(new THREE.BoxGeometry(0.1, H, dD), dWallMat);
+  dw.position.set(-dW / 2, H / 2, 0);
+  dining.add(dw);
+  for (const z of [-dD / 2, dD / 2]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(dW, H, 0.1), dWallMat);
     w.position.set(0, H / 2, z);
     dining.add(w);
   }
-  for (const [tx, tz] of [[-1.5, 2.4], [1, 2.4], [-1.5, -0.5], [1, -0.5], [-1.5, -3], [1, -3]]) {
+  const dBrick = brickMat.clone();
+  dBrick.map = brickMat.map.clone();
+  dBrick.map.repeat.set(dW / 1.2, 1);
+  for (const z of [-dD / 2 + 0.06, dD / 2 - 0.06]) {
+    const wain = new THREE.Mesh(new THREE.PlaneGeometry(dW, wainH), dBrick);
+    wain.position.set(0, wainH / 2, z);
+    if (z > 0) wain.rotation.y = Math.PI;
+    dining.add(wain);
+  }
+  // dining room side of the shared wall
+  for (const [z0, z1] of [[ROOM.minZ, doorZ0], [doorZ1, ROOM.maxZ]]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, H), dWallMat);
+    w.position.set(dW / 2 - 0.06, H / 2, (z0 + z1) / 2 - dining.position.z);
+    w.rotation.y = -Math.PI / 2;
+    dining.add(w);
+  }
+  const tableMat = std({ color: '#fbf9f2' });
+  for (const [tx, tz] of [[-11.8, -3.6], [-9.2, -3.6], [-11.8, -1.2], [-9.2, -1.2], [-11.8, 1.2], [-9.2, 1.2], [-14, -2.4], [-14, 0.4]]) {
     const t = new THREE.Group();
-    t.position.set(tx, 0, tz);
-    box(1, 0.04, 1, std({ color: '#fbf9f2' }), 0, 0.76, 0, t);
+    t.position.set(tx - dining.position.x, 0, tz - dining.position.z);
+    box(1, 0.04, 1, tableMat, 0, 0.76, 0, t);
     box(0.08, 0.74, 0.08, black, 0, 0.37, 0, t);
-    for (const [cx, cz] of [[-0.7, 0], [0.7, 0]]) {
-      box(0.42, 0.05, 0.42, black, cx, 0.46, cz, t);
-      box(0.05, 0.5, 0.42, black, cx + Math.sign(cx) * 0.2, 0.72, cz, t);
+    for (const cx of [-0.7, 0.7]) {
+      box(0.42, 0.05, 0.42, black, cx, 0.46, 0, t);
+      box(0.05, 0.5, 0.42, black, cx + Math.sign(cx) * 0.2, 0.72, 0, t);
     }
     dining.add(t);
+    colliders.push({ x0: tx - 0.95, x1: tx + 0.95, z0: tz - 0.55, z1: tz + 0.55 });
   }
-  const dl = new THREE.PointLight('#ffd9a0', 1.2, 9);
+  const dl = new THREE.PointLight('#ffd9a0', 1.4, 10);
   dl.position.set(0, 2.8, 0);
   dining.add(dl);
+  colliders.push({ x0: DINING.x0 - 1, x1: DINING.x0 + 0.15, z0: ROOM.minZ - 1, z1: ROOM.maxZ + 1 });
+  colliders.push({ x0: DINING.x0 - 1, x1: ROOM.minX, z0: ROOM.minZ - 1, z1: ROOM.minZ + 0.15 });
+  colliders.push({ x0: DINING.x0 - 1, x1: ROOM.minX, z0: ROOM.maxZ - 0.15, z1: ROOM.maxZ + 1 });
 
   // Outer walls as colliders
-  colliders.push({ x0: ROOM.minX - 1, x1: ROOM.minX + 0.2, z0: ROOM.minZ - 1, z1: doorZ0 });
-  colliders.push({ x0: ROOM.minX - 1, x1: ROOM.minX + 0.2, z0: doorZ1, z1: ROOM.maxZ + 1 });
+  colliders.push({ x0: ROOM.minX - 0.15, x1: ROOM.minX + 0.15, z0: ROOM.minZ - 1, z1: doorZ0 });
+  colliders.push({ x0: ROOM.minX - 0.15, x1: ROOM.minX + 0.15, z0: doorZ1, z1: ROOM.maxZ + 1 });
   colliders.push({ x0: ROOM.maxX - 0.2, x1: ROOM.maxX + 1, z0: ROOM.minZ - 1, z1: ROOM.maxZ + 1 });
-  colliders.push({ x0: ROOM.minX - 1, x1: ROOM.maxX + 1, z0: ROOM.minZ - 1, z1: ROOM.minZ + 0.2 });
-  colliders.push({ x0: ROOM.minX - 1, x1: ROOM.maxX + 1, z0: ROOM.maxZ - 0.2, z1: ROOM.maxZ + 1 });
+  colliders.push({ x0: ROOM.minX, x1: ROOM.maxX + 1, z0: ROOM.minZ - 1, z1: ROOM.minZ + 0.2 });
+  colliders.push({ x0: ROOM.minX, x1: ROOM.maxX + 1, z0: ROOM.maxZ - 0.2, z1: ROOM.maxZ + 1 });
 
   // Lights
   scene.add(new THREE.HemisphereLight('#fff6e6', '#5a4030', 1.1));
   const sun = new THREE.DirectionalLight('#fff4dc', 0.9);
   sun.position.set(2, 8, 6);
   scene.add(sun);
-  for (const [x, z] of [[-4, -3], [0, -3], [4, -3], [-4, 2.5], [2, 2.5]]) {
+  for (const [x, z] of [[-4, -3.4], [0, -3.4], [4, -3.4], [-4, 0.6], [2, 0.6]]) {
     const l = new THREE.PointLight('#ffe8c4', 0.9, 7, 1.5);
     l.position.set(x, H - 0.3, z);
     scene.add(l);

@@ -18,7 +18,7 @@ kbd { display: inline-block; min-width: 1.4em; padding: 0 0.35em; margin: 0 1px;
 
 #crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px #000; }
 #prompt { left: 50%; top: 58%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.65); padding: 6px 14px; border-radius: 6px; font-weight: 600; display: none; }
-#toasts { left: 50%; top: 70px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#toasts { left: 50%; top: 170px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .toast { background: rgba(20, 20, 20, 0.85); padding: 7px 14px; border-radius: 6px; transition: opacity 0.5s; }
 .toast.good { background: rgba(30, 110, 50, 0.9); }
 .toast.bad { background: rgba(150, 35, 30, 0.92); }
@@ -82,3 +82,25 @@ button:hover { filter: brightness(1.08); }
 .controls kbd { background: #fff; color: #333; }
 .fine { font-size: 11px; color: #9a8a7a; margin-bottom: 0; }
 .new { color: #1d7a3a; }
+
+#who { color: #ffd9a0; font-weight: 500; }
+.ticket.reg { border-left-color: #3fbf8a; }
+.tk-name small { color: #2f5d8a; }
+#pad-cursor { width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid #ffd34d; border-radius: 50%; box-shadow: 0 0 4px #000; display: none; }
+#tutorial { top: 64px; left: 50%; transform: translateX(-50%); width: min(620px, 70vw); background: rgba(255, 250, 235, 0.97); color: #2a1a14; border-radius: 10px; padding: 10px 16px; display: none; pointer-events: auto; border-top: 6px solid #b3201c; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); }
+#tut-step { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #9a6a4a; }
+#tut-text { font-size: 16px; margin: 4px 0 6px; }
+.tut-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+#tut-finish { display: none; }
+button.small { font-size: 12px; padding: 5px 10px; }
+.pad-focus { outline: 3px solid #ffd34d !important; outline-offset: 2px; }
+#slots { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 4px; }
+.slot { display: flex; align-items: center; gap: 10px; background: #f3e9d8; border-radius: 8px; padding: 8px 12px; text-align: left; }
+.slot-name { font-weight: 800; color: #7a1a14; min-width: 120px; }
+.slot-name.empty { color: #9a8a7a; font-weight: 600; }
+.slot-info { flex: 1; font-size: 12px; color: #6a5a4a; }
+.slot button.big { font-size: 14px; padding: 7px 14px; }
+.staff { margin-top: 10px; background: #f3e9d8; border-radius: 8px; padding: 8px 12px; text-align: left; font-size: 13px; }
+.staff-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.staff:empty { display: none; }
+#name-input { font-size: 16px; padding: 6px 10px; border-radius: 6px; border: 1px solid #ccb; }

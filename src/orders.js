@@ -1,9 +1,11 @@
-// Orders: counter customers (take-out pies, slices) and dining-room tickets.
+// Orders: counter customers (pay at the register, then wait for a pie, slice or knots)
+// and dining-room tickets.
 import * as THREE from 'three';
-import { menuForDay, pizza } from './data.js';
+import { menuForDay, sidesForDay, pizza, item, orderPrice, money, SODA } from './data.js';
 
-export const DAY_LENGTH = 360; // seconds of real time per shift
-const PATIENCE = { togo: 260, dine: 300, slice: 80 };
+export const DAY_LENGTH = 420; // seconds of real time per shift
+// Customers are patient (Gama asked for longer waits).
+export const PATIENCE = { register: 150, togo: 480, dine: 540, slice: 200 };
 const MAX_OPEN = 4;
 
 let nextOrderId = 1;
@@ -12,21 +14,32 @@ export class Orders {
   constructor(game) {
     this.game = game;
     this.list = [];
+    this.auto = true; // false in the tutorial
     this.reset(1);
   }
 
   reset(day) {
     this.day = day;
     this.time = 0;
-    this.nextSpawn = 4;
+    this.nextSpawn = 5;
     for (const o of this.list) this.removeTicket(o);
     this.list = [];
-    this.stats = { served: 0, missed: 0, earned: 0, tips: 0, stars: 0, pies: 0, slices: 0 };
+    this.stats = { served: 0, missed: 0, earned: 0, tips: 0, stars: 0, pies: 0, slices: 0, knots: 0, refunds: 0, sodas: 0 };
     this.menu = menuForDay(day);
+    this.sides = sidesForDay(day);
   }
 
+  // orders being worked on (rung up / printed, not finished)
   get open() {
     return this.list.filter((o) => o.status === 'open');
+  }
+
+  get atRegister() {
+    return this.list.filter((o) => o.status === 'register');
+  }
+
+  get active() {
+    return this.list.filter((o) => o.status === 'open' || o.status === 'register');
   }
 
   get dayOver() {
@@ -34,43 +47,87 @@ export class Orders {
   }
 
   update(dt) {
-    this.time += dt;
-    if (!this.dayOver) {
-      this.nextSpawn -= dt;
-      if (this.nextSpawn <= 0) {
-        if (this.open.length < MAX_OPEN) this.spawn();
-        const busy = 1 - Math.min(0.4, this.day * 0.05);
-        this.nextSpawn = (28 + Math.random() * 22) * busy;
+    if (this.auto) {
+      this.time += dt;
+      if (!this.dayOver) {
+        this.nextSpawn -= dt;
+        if (this.nextSpawn <= 0) {
+          if (this.active.length < MAX_OPEN) this.spawn();
+          const busy = 1 - Math.min(0.35, this.day * 0.04);
+          this.nextSpawn = (34 + Math.random() * 26) * busy;
+        }
       }
     }
-    for (const o of this.open) {
+    for (const o of this.active) {
+      if (o.patience === Infinity) continue;
       o.timeLeft -= dt;
       if (o.timeLeft <= 0) this.expire(o);
     }
   }
 
-  spawn() {
+  // pick a random order; options can force type / item (tutorial, tests)
+  spawn(opts = {}) {
     const slicey = this.menu.filter((p) => p.price.slice != null);
-    const r = Math.random();
-    let type = r < 0.4 ? 'togo' : r < 0.75 ? 'dine' : 'slice';
-    if (type === 'slice' && !slicey.length) type = 'togo';
-    let p;
-    if (type === 'slice') {
-      const inCase = this.game.sliceCase.stock.filter((s) => s.slices > 0).map((s) => pizza(s.pizzaId)).filter((x) => x.price.slice != null);
-      p = inCase.length && Math.random() < 0.65 ? inCase[(Math.random() * inCase.length) | 0] : slicey[(Math.random() * slicey.length) | 0];
-    } else {
-      // newer pies show up a bit more often so they get practiced
-      const weights = this.menu.map((x) => (x.unlockDay === this.day ? 2 : 1));
-      let t = Math.random() * weights.reduce((a, b) => a + b, 0);
-      p = this.menu[weights.findIndex((w) => (t -= w) < 0)];
+    let type = opts.type;
+    let id = opts.pizzaId;
+    if (!type) {
+      const r = Math.random();
+      type = r < 0.34 ? 'togo' : r < 0.64 ? 'dine' : r < 0.9 ? 'slice' : 'soda';
+      if (type === 'slice' && !slicey.length) type = 'togo';
     }
-    const o = { id: nextOrderId++, type, pizzaId: p.id, patience: PATIENCE[type], timeLeft: PATIENCE[type], status: 'open', customer: null };
-    if (type !== 'dine') o.customer = this.game.customers.spawn(o);
-    else this.addTicket(o);
+    if (type === 'soda') id = SODA.id;
+    if (!id) {
+      if (type !== 'slice' && this.sides.length && Math.random() < 0.15) {
+        id = this.sides[(Math.random() * this.sides.length) | 0].id;
+      } else if (type === 'slice') {
+        const inCase = this.game.sliceCase.stock.filter((s) => s.slices > 0).map((s) => pizza(s.pizzaId)).filter((x) => x.price.slice != null);
+        id = (inCase.length && Math.random() < 0.7 ? inCase[(Math.random() * inCase.length) | 0] : slicey[(Math.random() * slicey.length) | 0]).id;
+      } else {
+        // newer pies show up a bit more often so they get practiced
+        const weights = this.menu.map((x) => (x.unlockDay === this.day ? 2 : 1));
+        let t = Math.random() * weights.reduce((a, b) => a + b, 0);
+        id = this.menu[weights.findIndex((w) => (t -= w) < 0)].id;
+      }
+    }
+    const counter = type !== 'dine';
+    const patience = opts.patience ?? (counter ? PATIENCE.register : PATIENCE.dine);
+    const soda = type === 'soda' || (counter && (opts.soda ?? Math.random() < 0.25));
+    const o = { id: nextOrderId++, type, pizzaId: id, soda, patience, timeLeft: patience, status: counter ? 'register' : 'open', customer: null, paid: 0 };
     this.list.push(o);
-    this.game.hud.toast(type === 'dine' ? `Dining room ticket: ${p.name}` : type === 'slice' ? `Slice customer wants: ${p.name}` : `Take-out order: ${p.name}`);
+    if (counter) o.customer = this.game.customers.spawn(o);
+    else this.addTicket(o);
+    const name = item(id).name;
+    this.game.hud.toast(type === 'dine' ? `Dining room ticket: ${name}` : 'A customer is at the register.');
     this.game.audio?.ding();
     return o;
+  }
+
+  // ring up a counter customer: they pay now and wait for their food
+  ringUp(o) {
+    const price = orderPrice(o);
+    o.paid = price;
+    if (o.type === 'soda') {
+      // just a cup: they fill it themselves and refill as much as they want this visit
+      o.status = 'done';
+      this.stats.served++;
+      this.stats.earned += price;
+      this.stats.sodas = (this.stats.sodas || 0) + 1;
+      this.game.addMoney(price);
+      if (o.customer) this.game.customers.toCounter(o.customer);
+      this.game.hud.toast(`Sold a soda cup: ${money(price)} (free refills this visit)`, 'good');
+      this.game.audio?.cash();
+      return;
+    }
+    if (o.soda) this.stats.sodas = (this.stats.sodas || 0) + 1;
+    o.status = 'open';
+    const p = o.patience === Infinity ? Infinity : o.type === 'slice' ? PATIENCE.slice : PATIENCE.togo;
+    o.patience = p;
+    o.timeLeft = p;
+    this.stats.earned += price;
+    this.game.addMoney(price);
+    if (o.customer) this.game.customers.toCounter(o.customer);
+    this.game.hud.toast(`Rang up ${item(o.pizzaId).name}${o.type === 'slice' ? ' slice' : ''}${o.soda ? ' + soda' : ''}: ${money(price)}`, 'good');
+    this.game.audio?.cash();
   }
 
   addTicket(o) {
@@ -82,7 +139,7 @@ export class Orders {
     g.fillStyle = '#222'; g.font = 'bold 16px monospace';
     g.fillText(`#${o.id} DINING`, 8, 24);
     g.font = '14px monospace';
-    const words = pizza(o.pizzaId).name.split(' ');
+    const words = item(o.pizzaId).name.split(' ');
     let line = '', y = 52;
     for (const w of words) {
       if ((line + w).length > 13) { g.fillText(line, 8, y); y += 18; line = ''; }
@@ -113,13 +170,20 @@ export class Orders {
   }
 
   expire(o) {
+    const refund = o.paid;
     o.status = 'gone';
     this.stats.missed++;
+    if (refund) {
+      this.game.addMoney(-refund);
+      this.stats.earned -= refund;
+      this.stats.refunds += refund;
+    }
     if (o.customer) this.game.customers.leave(o.customer, false);
     this.removeTicket(o);
-    this.game.hud.toast(`${pizza(o.pizzaId).name} order walked out.`, 'bad');
+    this.game.hud.toast(`${item(o.pizzaId).name} customer walked out${refund ? ` (refunded ${money(refund)})` : ''}.`, 'bad');
   }
 
+  // pay: money for this order now (dining room pays on delivery), tip: extra
   complete(o, pay, tip, stars) {
     o.status = 'done';
     this.stats.served++;
@@ -127,7 +191,8 @@ export class Orders {
     this.stats.tips += tip;
     this.stats.stars += stars;
     if (o.type === 'slice') this.stats.slices++;
-    else this.stats.pies++;
+    else if (pizza(o.pizzaId)) this.stats.pies++;
+    else this.stats.knots++;
     if (o.customer) this.game.customers.leave(o.customer, stars > 0);
     this.removeTicket(o);
   }

@@ -34,10 +34,15 @@ function pieceGeo(shape, size) {
 }
 
 export class Pie {
-  constructor({ base, targetPizzaId = null, orderId = null }) {
+  constructor({ base, targetPizzaId = null, orderId = null, personal = false }) {
     this.id = nextId++;
-    this.base = base; // 'dough_ball' | 'pan'
+    this.kind = 'pie';
+    this.base = base; // 'dough_ball' | 'gf_dough' | 'pan'
     this.shape = base === 'pan' ? 'square' : 'round';
+    this.personal = personal; // 10" pie
+    const k = personal ? 10 / 18 : 1;
+    this.R = R * k;
+    this.S = S * k;
     this.targetPizzaId = targetPizzaId;
     this.orderId = orderId;
     this.floured = false;
@@ -56,28 +61,29 @@ export class Pie {
     this.tintables = [];
 
     this.group = new THREE.Group();
-    this.doughMat = new THREE.MeshStandardMaterial({ color: DOUGH.clone(), roughness: 0.85 });
-    this.doughMat.userData.base = DOUGH.clone();
+    const doughColor = base === 'gf_dough' ? new THREE.Color('#e3cfa0') : DOUGH.clone();
+    this.doughMat = new THREE.MeshStandardMaterial({ color: doughColor.clone(), roughness: 0.85 });
+    this.doughMat.userData.base = doughColor.clone();
     this.tintables.push({ mat: this.doughMat, strength: 1 });
     if (this.shape === 'square') this.buildPan();
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), this.doughMat);
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(personal ? 0.055 : 0.075, 14, 10), this.doughMat);
     this.ball.scale.y = 0.6;
     this.ball.position.y = 0.03;
     this.group.add(this.ball);
   }
 
   get size() {
-    return this.shape === 'square' ? S : R;
+    return this.shape === 'square' ? this.S : this.R;
   }
 
   // ---------- dough ----------
   buildPan() {
     const pan = new THREE.Group();
     const m = new THREE.MeshStandardMaterial({ color: '#1d1d1d', metalness: 0.6, roughness: 0.5 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(2 * S + 0.03, 0.006, 2 * S + 0.03), m);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2 * this.S + 0.03, 0.006, 2 * this.S + 0.03), m);
     base.position.y = 0.003;
     pan.add(base);
-    for (const [x, z, w, d] of [[0, S + 0.015, 2 * S + 0.03, 0.006], [0, -S - 0.015, 2 * S + 0.03, 0.006], [S + 0.015, 0, 0.006, 2 * S + 0.03], [-S - 0.015, 0, 0.006, 2 * S + 0.03]]) {
+    for (const [x, z, w, d] of [[0, this.S + 0.015, 2 * this.S + 0.03, 0.006], [0, -this.S - 0.015, 2 * this.S + 0.03, 0.006], [this.S + 0.015, 0, 0.006, 2 * this.S + 0.03], [-this.S - 0.015, 0, 0.006, 2 * this.S + 0.03]]) {
       const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.035, d), m);
       e.position.set(x, 0.0175, z);
       pan.add(e);
@@ -93,9 +99,9 @@ export class Pie {
 
   flour() {
     this.floured = true;
-    this.ball.material = this.doughMat;
-    this.doughMat.color.set('#f6ecd6');
-    this.doughMat.userData.base = new THREE.Color('#f6ecd6');
+    const c = this.base === 'gf_dough' ? '#ecdcb4' : '#f6ecd6';
+    this.doughMat.color.set(c);
+    this.doughMat.userData.base = new THREE.Color(c);
   }
 
   // first press: returns message
@@ -179,20 +185,20 @@ export class Pie {
     this.group.remove(this.stretchMesh);
     const rimMat = this.doughMat;
     if (this.shape === 'round') {
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.012, 40), this.doughMat);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(this.R, this.R, 0.012, 40), this.doughMat);
       disc.position.y = 0.006;
       this.group.add(disc);
       const rimTube = 0.02 * (1 - this.rimDamage * 0.7);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(R - rimTube, rimTube, 8, 40), rimMat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(this.R - rimTube, rimTube, 8, 40), rimMat);
       rim.rotation.x = Math.PI / 2;
       rim.position.y = 0.014;
       this.group.add(rim);
     } else {
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(2 * S, 0.02, 2 * S), this.doughMat);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(2 * this.S, 0.02, 2 * this.S), this.doughMat);
       slab.position.y = 0.012;
       this.group.add(slab);
       const t = 0.03 * (1 - this.rimDamage * 0.7);
-      for (const [x, z, w, d] of [[0, S - t / 2, 2 * S, t], [0, -S + t / 2, 2 * S, t], [S - t / 2, 0, t, 2 * S], [-S + t / 2, 0, t, 2 * S]]) {
+      for (const [x, z, w, d] of [[0, this.S - t / 2, 2 * this.S, t], [0, -this.S + t / 2, 2 * this.S, t], [this.S - t / 2, 0, t, 2 * this.S], [-this.S + t / 2, 0, t, 2 * this.S]]) {
         const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), rimMat);
         e.position.set(x, 0.02, z);
         this.group.add(e);
@@ -207,7 +213,7 @@ export class Pie {
     this.topMat = new THREE.MeshStandardMaterial({ map: this.texture, transparent: true, roughness: 0.7, depthWrite: false });
     this.topMat.userData.base = new THREE.Color('#ffffff');
     this.tintables.push({ mat: this.topMat, strength: 0.55 });
-    const geo = this.shape === 'round' ? new THREE.CircleGeometry(R, 48) : new THREE.PlaneGeometry(2 * S, 2 * S);
+    const geo = this.shape === 'round' ? new THREE.CircleGeometry(this.R, 48) : new THREE.PlaneGeometry(2 * this.S, 2 * this.S);
     this.top = new THREE.Mesh(geo, this.topMat);
     this.top.rotation.x = -Math.PI / 2;
     this.top.position.y = this.shape === 'round' ? 0.0135 : 0.027;
@@ -313,6 +319,7 @@ export class Pie {
     m.userData.base = base;
     if (phase === 'pre') this.tintables.push({ mat: m, strength: 0.5 });
     const mesh = new THREE.Mesh(pieceGeo(ing.shape, ing.size), m);
+    if (this.personal) mesh.scale.setScalar(0.7);
     const layer = this.events.findIndex((e) => e.ing === ingId);
     mesh.position.set(u * this.size, this.topY + 0.004 + layer * 0.0015, v * this.size);
     mesh.rotation.y = Math.random() * Math.PI * 2;
@@ -383,12 +390,12 @@ export class Pie {
     const y = this.topY + 0.012;
     let mesh;
     if (this.shape === 'round') {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(2 * R, 0.002, 0.004), m);
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(2 * this.R, 0.002, 0.004), m);
       mesh.rotation.y = -line.ang;
       mesh.position.y = y;
     } else {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(line.dir === 'h' ? 2 * S : 0.004, 0.002, line.dir === 'h' ? 0.004 : 2 * S), m);
-      mesh.position.set(line.dir === 'v' ? line.off * S : 0, y, line.dir === 'h' ? line.off * S : 0);
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(line.dir === 'h' ? 2 * this.S : 0.004, 0.002, line.dir === 'h' ? 0.004 : 2 * this.S), m);
+      mesh.position.set(line.dir === 'v' ? line.off * this.S : 0, y, line.dir === 'h' ? line.off * this.S : 0);
     }
     this.group.add(mesh);
   }
@@ -406,4 +413,39 @@ export class Pie {
     });
     this.texture?.dispose();
   }
+}
+
+// A finished, cut pie (used to stock the slice case at the start of each day).
+export function makeReadyPie(pz) {
+  const pie = new Pie({ base: pz.shape === 'square' ? 'pan' : pz.base || 'dough_ball', targetPizzaId: pz.id, personal: pz.size === '10in' });
+  pie.flour();
+  pie.press(0, 0);
+  pie.radius.fill(1);
+  pie.finishStretch();
+  for (const id of pz.recipe.layers.flat()) {
+    const ing = ingredient(id);
+    if (ing.style === 'pieces') {
+      for (let i = 0; i < ing.min + 2; i++) {
+        const a = i * 2.39996, r = 0.78 * Math.sqrt((i + 0.5) / (ing.min + 2));
+        pie.addPiece(id, Math.cos(a) * r, Math.sin(a) * r, 'pre');
+      }
+    } else {
+      for (let y = -1; y <= 1; y += 0.06) for (let x = -1; x <= 1; x += 0.06) {
+        if (ing.style === 'rim' ? pie.onRim(x, y) : pie.inside(x, y)) pie.paint(id, x, y, 'pre');
+      }
+    }
+  }
+  pie.setBake(1);
+  pie.baked = true;
+  if (pz.shape === 'square') {
+    for (const off of [-0.33, 0.33]) pie.addCut({ u: off, v: -1 }, { u: off, v: 1 });
+    for (const off of [-0.5, 0, 0.5]) pie.addCut({ u: -1, v: off }, { u: 1, v: off });
+  } else {
+    const n = pz.recipe.cut / 2;
+    for (let k = 0; k < n; k++) {
+      const a = (k * Math.PI) / n;
+      pie.addCut({ u: -Math.cos(a), v: -Math.sin(a) }, { u: Math.cos(a), v: Math.sin(a) });
+    }
+  }
+  return pie;
 }

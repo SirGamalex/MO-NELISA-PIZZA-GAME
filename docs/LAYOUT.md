@@ -17,28 +17,27 @@
 | Stainless oven hood with white subway tile | Yes, over the oven on the back wall | project art list |
 | Red awning outside | Yes, over the front windows | project art list |
 
-## Floor plan (placeholder guess)
+## Floor plan (placeholder guess, tightened 2026-12-14)
 
-Coordinates are meters in the game (x = left/right, z = front/back). Room is about 14 m wide and 10 m deep.
+Gama said the first version had too much empty space, so the front counter now sits close to the make line and oven, with about 1.8 m of walkway behind it. The room is about 14 m wide and 7.6 m deep, and the dining room is about 8 m by 7.6 m.
 
 ```
-                BACK WALL (white subway tile behind oven)
-   +---------------------------------------------------------+
-   | [DOUGH]        [MAKE LINE]           [OVEN + HOOD]      |
-   |                                                         |
-   |      (worker walkway behind the counter)                |
-   |  [TICKET RAIL]     [FINISH & CUT]  [PASS]  [BOXES]      |
-D  |=========== FRONT COUNTER (grey top, cherry) ===[SLICE]==|
-O  |  stool stool stool stool stool stool stool              |
-O  |                                                         |
-R  |          customer area                                  |
-   +------------------[FRONT DOOR]--windows------------------+
-  to dining room        RED AWNING outside
+                     BACK WALL (white subway tile behind oven)
+   +------------------------------------------------------------+
+   | [DOUGH]     [MAKE LINE] [SHELF] [OVEN + HOOD]  box stacks   |
+   |        (worker walkway, ~1.8 m)                             |
+   |[PASS]   [REGISTER]  rail  [FINISH][CUT][BOXES]   [SLICE]    |
+   |============ FRONT COUNTER (grey top, cherry) =====|  gap    |
+   |  stool stool stool stool stool stool stool       |         |
+DOOR   customers line up at the register              [SODA]    |
+WAY    and wait along the counter                     fountain  |
+   +----------------------[FRONT DOOR]--windows-----------------+
+ DINING ROOM (walkable, to the left)     RED AWNING outside
 ```
 
-- **Doorway to the dining room**: left wall. You can see the dining room through it but can't walk in.
-- **Front door + windows**: front wall, with the red awning outside.
-- **Behind-counter stations** (left to right): dough, make line, oven on the back wall; ticket rail, finish & cut counter, pass (plates), box stack along the front counter; the slice case sits at the right end of the front counter.
+- **Dining room:** through the doorway on the left wall, now walkable. Tables are placeholders.
+- **Behind-counter stations:** dough, make line, landing shelf and oven along the back wall. The pass, cash register, ticket rail, finish counter, cutting board, box station and slice case are along the front counter.
+- **Customer side:** stools, the line at the register, and the soda fountain on the right wall.
 
 ## What's still a guess
 
@@ -49,3 +48,4 @@ R  |          customer area                                  |
 ## Changelog
 
 - 2026-12-14: first version, built from the project art list only (no photos yet).
+- 2026-12-14: tightened the room, made the dining room walkable, and added the register, landing shelf, cutting board and soda fountain (Gama's requests). The video Gama mentioned isn't in `reference/` yet.

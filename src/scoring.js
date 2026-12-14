@@ -11,8 +11,9 @@ export function evaluate(pie, pz) {
   const wantShape = pz.shape;
 
   // Dough (pizza maker's method)
-  const baseOk = (wantShape === 'square') === (pie.base === 'pan');
-  add('Dough ball or pan', baseOk ? 10 : 0, 10, baseOk ? null : wantShape === 'square' ? 'This one needs a pan.' : 'This one is a round pie from a dough ball.');
+  const wantBase = wantShape === 'square' ? 'pan' : pz.base || 'dough_ball';
+  const baseOk = pie.base === wantBase;
+  add('Dough ball or pan', baseOk ? 10 : 0, 10, baseOk ? null : wantBase === 'pan' ? 'This one needs a pan.' : wantBase === 'gf_dough' ? 'This one needs the gluten-free dough.' : 'This one is a round pie from a regular dough ball.');
   add('Pressed the middle first', pie.centerFirst ? 5 : 0, 5, pie.centerFirst ? null : 'Press the middle first.');
   add('Left a rim', 10 * (1 - pie.rimDamage), 10, pie.rimDamage > 0.3 ? 'You flattened the rim.' : null);
 

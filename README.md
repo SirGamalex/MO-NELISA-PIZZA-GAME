@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Your browser opens the game. Click **Start Day 1**, then click the game to look around.
+Your browser opens the game. Pick a save slot, type your name, and play the tutorial (or skip it). Click the game to look around.
 
 | Key | Action |
 | --- | --- |
@@ -25,6 +25,8 @@ Your browser opens the game. Click **Start Day 1**, then click the game to look 
 | 1-9 | Pick a bin or tool |
 | Q (twice) | Throw away the pie you're holding |
 
+A controller works too: left stick to walk, right stick to look, A to use, B to step back, LB/RB to pick a tool, Y to use it, and Start to pause.
+
 ### Making a pie
 
 1. **Dough station**: pick what you're making, grab a dough ball (round) or a pan (square), put it in the flour, press the middle first, then drag outward to the edge, leaving a rim.
@@ -32,6 +34,8 @@ Your browser opens the game. Click **Start Day 1**, then click the game to look 
 3. **Oven**: slide it onto a deck and pull it when the meter is in the green.
 4. **Finish & cut counter**: after-oven toppings, then the pizza wheel.
 5. **Box** (take-out), **Pass** (dining-room plates), or load the **slice case** for walk-up slice customers.
+
+Counter customers order and pay at the **cash register** first. Set pies down on the **landing shelf** when your hands are full. **Garlic knots** and **soda** are on the menu too, and you can hire up to 4 **workers** from the pause menu.
 
 ## Other scripts
 
@@ -44,10 +48,10 @@ Your browser opens the game. Click **Start Day 1**, then click the game to look 
 
 ## Where things live
 
-- `data/pizzas.json`: the only menu (23 pizzas, real prices, unlock days, recipes). Recipes marked `inferred` are guesses.
+- `data/pizzas.json`: the only menu (25 pizzas, garlic knots and soda, with prices, unlock days and recipes). Recipes marked `inferred` are guesses.
 - `data/ingredients.json`: everything that can go on a pie.
 - `docs/PIZZAIOLO_NOTES.md`: what the shop's pizza maker says. Beats everything else.
-- `docs/GAME_DESIGN.md`, `docs/LAYOUT.md`, `docs/BUILD_PLAN.md`: the game, the room, and the build phases.
+- `docs/GAME_DESIGN.md`, `docs/LAYOUT.md`, `docs/BUILD_PLAN.md`, `docs/MULTIPLAYER_PLAN.md`: the game, the room, the build phases and the co-op plan.
 - `reference/`: photos and videos of the restaurant (reference only, never used as textures).
 - `src/`: the game code.
 

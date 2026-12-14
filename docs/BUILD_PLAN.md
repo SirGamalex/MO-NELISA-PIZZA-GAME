@@ -26,6 +26,15 @@ Build one phase at a time. The game must be playable after every phase. After ea
 - Patience, scoring (stars), pay + tips, end-of-day summary
 - Unlocking pizzas by day from `pizzas.json`
 
+## Phase 3.5: Gama's first playtest requests ✅
+- Tutorial, start menu with 3 save slots and usernames, controller support
+- Tighter room, walkable dining room, cash register, landing shelf, cutting board
+- Patient customers, refunds on walk-outs, cheese + pepperoni in the slice case every morning
+- Prices from Gama ($22 cheese pie, $4 slice), new unlock order (2 pies, then 3 a day)
+- Garlic knots ($2), soda fountain ($5 cup, refills that visit), gluten-free and vegan 10" pies
+- Hired workers ($10/day +$2.50 each day, 5 people max counting you)
+- Multiplayer plan (`MULTIPLAYER_PLAN.md`)
+
 ## Phase 4: Match the real room (needs photos)
 - Rebuild the floor plan and station positions from `reference/` photos
 - Tune colors, counter shape, stool count, signage (MO'NELISA name)
@@ -37,7 +46,10 @@ Build one phase at a time. The game must be playable after every phase. After ea
 - Sound (oven, slicer, door bell, room tone), settings menu (mouse sensitivity, volume)
 - Tutorial day that walks through the pizza maker's method
 
-## Phase 6: Polish
+## Phase 6: Co-op multiplayer
+- Follow `MULTIPLAYER_PLAN.md` phases 1-4
+
+## Phase 7: Polish
 - Better low-poly character variety, animations
 - Performance pass for low-end laptops
 - Build + deploy (`npm run build`)
