@@ -8,7 +8,7 @@ import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
 import { Pad, BTN } from './gamepad.js';
 import { Tutorial } from './tutorial.js';
-import { Workers, MAX_STAFF, wageFor } from './workers.js';
+import { Workers, MAX_STAFF, wageFor, ROLES, NAMES, roleName } from './workers.js';
 import { item, isSide, newOnDay, money, PIZZAS } from './data.js';
 import * as store from './save.js';
 
@@ -41,6 +41,11 @@ export class Game {
     this.oven = this.stations.find((s) => s.id === 'oven');
     this.shelf = this.stations.find((s) => s.id === 'shelf');
     this.workers = new Workers(this);
+    // people are solid: you can't walk through customers or workers
+    this.player.bodies = () => [
+      ...this.customers.list.filter((c) => c.state !== 'leaving').map((c) => c.group.position),
+      ...this.workers.list.map((w) => w.group.position),
+    ];
     this.raycaster = new THREE.Raycaster();
 
     this.slot = null;
@@ -161,22 +166,59 @@ export class Game {
     this.startDay();
   }
 
+  // where your body is (at a station the camera zooms in, but you're still standing in front of it)
+  get bodyPos() {
+    return this.mode === 'station' && this.walkPose ? this.walkPose.pos : this.camera.position;
+  }
+
   // ---------- staff ----------
+  get staff() {
+    if (!Array.isArray(this.save.staff)) this.save.staff = Array.from({ length: this.save.workers || 0 }, () => ({ role: 'any' }));
+    return this.save.staff;
+  }
+
   renderStaff() {
-    const n = this.save.workers || 0;
+    const staff = this.staff;
+    const n = staff.length;
     const day = this.save.day;
+    const rows = staff.map((s, i) => `<div class="staff-worker"><span>${NAMES[i % NAMES.length]}</span>
+      <button class="small staff-role" data-i="${i}" title="Click to change job">${roleName(s.role)} ▸</button>
+      <small class="staff-doing" data-i="${i}"></small></div>`).join('');
     const html = `<div class="staff-row"><span>Workers: <b>${n}</b> of ${MAX_STAFF - 1} <small>(${MAX_STAFF} people max, counting you)</small><br><small>${money(wageFor(day))} each for day ${day} (+$2.50 every day)</small></span>
-      <span><button class="small staff-minus" ${n <= 0 ? 'disabled' : ''}>Let one go</button> <button class="small staff-plus" ${n >= MAX_STAFF - 1 ? 'disabled' : ''}>Hire</button></span></div>`;
+      <span><button class="small staff-minus" ${n <= 0 ? 'disabled' : ''}>Let one go</button> <button class="small staff-plus" ${n >= MAX_STAFF - 1 ? 'disabled' : ''}>Hire</button></span></div>
+      ${n ? `<div class="staff-jobs"><small>Click a job to change it. Waiters seat the dining room and bring food to the tables.</small>${rows}</div>` : ''}`;
     for (const el of document.querySelectorAll('.staff')) {
       el.innerHTML = html;
-      el.querySelector('.staff-minus').onclick = () => this.setWorkers(n - 1);
-      el.querySelector('.staff-plus').onclick = () => this.setWorkers(n + 1);
+      el.querySelector('.staff-minus').onclick = () => this.setStaff(staff.slice(0, -1));
+      el.querySelector('.staff-plus').onclick = () => this.setStaff([...staff, { role: this.suggestRole(staff) }]);
+      for (const sel of el.querySelectorAll('.staff-role')) {
+        sel.onclick = () => {
+          const next = staff.map((s) => ({ ...s }));
+          const k = ROLES.findIndex((r) => r.id === next[+sel.dataset.i].role);
+          next[+sel.dataset.i].role = ROLES[(k + 1) % ROLES.length].id;
+          this.setStaff(next);
+        };
+      }
+      for (const d of el.querySelectorAll('.staff-doing')) {
+        const w = this.workers.list[+d.dataset.i];
+        d.textContent = w && this.mode === 'walk' ? this.workers.label(w) : '';
+      }
     }
   }
 
-  setWorkers(n) {
-    this.save.workers = Math.max(0, Math.min(MAX_STAFF - 1, n));
-    if (this.mode === 'walk' || this.paused) this.workers.setCount(this.save.workers);
+  // a new hire takes the first job nobody has yet
+  suggestRole(staff) {
+    const order = ['register', 'oven', 'cutting', 'server', 'line', 'dough'];
+    return order.find((r) => !staff.some((s) => s.role === r)) || 'any';
+  }
+
+  setStaff(staff) {
+    this.save.staff = staff.slice(0, MAX_STAFF - 1);
+    this.save.workers = this.save.staff.length;
+    if (this.mode === 'walk' || this.paused) {
+      if (!this.tutorial) this.workers.setStaff(this.save.staff);
+      this.workedToday = Math.max(this.workedToday || 0, this.save.staff.length);
+    }
     this.persist();
     this.renderStaff();
   }
@@ -190,9 +232,9 @@ export class Game {
     this.orders.auto = true;
     this.orders.reset(this.save.day);
     this.sliceCase.stockStart(START_SLICES);
-    this.workers.setCount(this.save.workers || 0);
+    this.workers.setStaff(this.staff);
     this.workers.reset();
-    this.workedToday = this.save.workers || 0;
+    this.workedToday = this.staff.length;
     const fresh = newOnDay(this.save.day);
     setTimeout(() => this.hud.toast(`${this.save.name}, the shop is open!${fresh.length ? ` New today: ${fresh.map((p) => p.name).join(', ')}` : ''}`, 'good'), 500);
     this.mode = 'walk';
@@ -207,7 +249,7 @@ export class Game {
     this.clearDay();
     this.orders.reset(1);
     this.orders.auto = false;
-    this.workers.setCount(0);
+    this.workers.setStaff([]);
     this.sliceCase.stockStart(START_SLICES);
     this.camera.position.set(0, 1.65, -3.0);
     this.camera.lookAt(0, 1.2, 0);
@@ -239,8 +281,7 @@ export class Game {
     this.shelf.slots.fill(null);
     for (const s of this.sliceCase.stock) s.pie.dispose();
     this.sliceCase.stock = [];
-    for (const c of [...this.customers.list]) this.scene.remove(c.group);
-    this.customers.list = [];
+    this.customers.clear();
     this.workers.reset();
     this.orders.reset(this.orders.day);
     this.refreshRecipe();
@@ -442,7 +483,7 @@ export class Game {
       this.persist();
       this.endTutorial(false);
       this.clearDay();
-      this.workers.setCount(0);
+      this.workers.setStaff([]);
       this.hud.show('pause', false);
       this.paused = false;
       this.showTitle();
@@ -578,7 +619,7 @@ export class Game {
       this.player.update(dt, this.pad);
       this.orders.update(dt);
       for (const s of this.stations) s.update(dt);
-      this.customers.update(dt, this.camera);
+      this.customers.update(dt, this.camera, this.bodyPos);
       this.workers.update(dt);
       this.tutorial?.update(dt);
       if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();

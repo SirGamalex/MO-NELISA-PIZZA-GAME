@@ -4,6 +4,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 
 const EYE = 1.65;
 const RADIUS = 0.28;
+export const BODY_RADIUS = 0.24; // people (customers, workers) are solid too
 
 export class Player {
   constructor(camera, dom, colliders) {
@@ -16,6 +17,7 @@ export class Player {
     camera.position.set(0, EYE, -3.0);
     camera.lookAt(0, 1.2, 0);
     this.padSpeed = 1;
+    this.bodies = () => []; // positions of people you can't walk through
     this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
     addEventListener('keydown', (e) => this.keys.add(e.code));
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -72,10 +74,21 @@ export class Player {
 
   move(dx, dz) {
     const p = this.camera.position;
+    const bodies = this.bodies();
     const nx = p.x + dx;
-    if (!this.hits(nx, p.z)) p.x = nx;
+    if (!this.hits(nx, p.z) && !this.bumps(bodies, p.x, p.z, nx, p.z)) p.x = nx;
     const nz = p.z + dz;
-    if (!this.hits(p.x, nz)) p.z = nz;
+    if (!this.hits(p.x, nz) && !this.bumps(bodies, p.x, p.z, p.x, nz)) p.z = nz;
+  }
+
+  // walking into a person is blocked; walking away from one is always allowed (so you never get stuck)
+  bumps(bodies, x, z, nx, nz) {
+    const min = RADIUS + BODY_RADIUS;
+    for (const b of bodies) {
+      const dNew = Math.hypot(nx - b.x, nz - b.z);
+      if (dNew < min && dNew < Math.hypot(x - b.x, z - b.z)) return true;
+    }
+    return false;
   }
 
   hits(x, z) {

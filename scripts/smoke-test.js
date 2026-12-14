@@ -134,14 +134,31 @@ const day = await page.evaluate(`(async () => { ${helpers}
   const before = g.save.money;
   await enter('box'); st('box').tools().find((x) => x.label.includes('#' + k.id)).onClick(); await wait(700); g.mode = 'walk';
   log.push('knots: ' + k.status + ' tip ' + (g.save.money - before).toFixed(2));
-  g.setWorkers(2);
-  log.push('workers: ' + g.workers.list.length);
-  g.workedToday = 2;
+  g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'oven' }, { role: 'server' }]);
+  log.push('workers: ' + g.workers.list.map((w) => w.name + '=' + w.role).join(', '));
+  // hitboxes: walking straight into a worker is blocked
+  const w0 = g.workers.list[0].group.position;
+  g.camera.position.set(w0.x + 0.8, 1.65, w0.z);
+  for (let i = 0; i < 20; i++) g.player.move(-0.05, 0);
+  const bumped = g.camera.position.x - w0.x;
+  log.push('stopped ' + bumped.toFixed(2) + ' m from a worker');
+  if (bumped < 0.45 || bumped > 0.6) throw new Error('walked through a worker');
+  g.camera.position.set(0, 1.65, -3.0);
+  // the oven worker pulls your pie when it's done and sets it on the shelf; with no cutter they cut it too
+  const mine = window.__makeReadyPie(g.orders.menu[0]);
+  mine.baked = false; mine.setBake(0.6); g.oven.decks[2] = mine; g.scene.add(mine.group);
+  g.workedToday = 4;
+  let pulled = false, dined = 0;
   for (let i = 0; i < 2000 && g.mode !== 'summary'; i++) {
     g.orders.update(0.5); g.customers.update(0.5, g.camera); g.workers.update(0.5);
+    if (!pulled && g.shelf.slots.includes(mine)) { pulled = true; log.push('oven worker pulled your pie onto the shelf at ' + Math.round(mine.bake * 100) + '%'); }
+    for (const o of g.orders.list) if (o.deliverBy) o.byWaiter = true;
+    dined = Math.max(dined, g.customers.list.filter((c) => c.state === 'eating').length);
     for (const s of g.stations) s.update(0.5);
     if (g.orders.dayOver && g.orders.active.length === 0) g.endDay();
   }
+  log.push('your pie cut by a worker: ' + (mine.slices() > 0) + ', most diners eating at once: ' + dined + ', plates carried by the waiter: ' + g.orders.list.filter((o) => o.byWaiter).length);
+  if (!pulled) throw new Error('oven worker never pulled the pie');
   const saved = JSON.parse(localStorage.getItem('monelisa-pizza-slot-0') || '{}');
   log.push('summary: ' + g.mode + ' saved day ' + saved.day + ' name ' + saved.name + ' wages ' + g.orders.stats.wages + ' served ' + g.orders.stats.served + ' missed ' + g.orders.stats.missed);
   return { log, knots: k.status, mode: g.mode, savedDay: saved.day, served: g.orders.stats.served };

@@ -4,7 +4,7 @@ import { tex, textSignTexture } from './textures.js';
 
 export const ROOM = { minX: -7, maxX: 7, minZ: -5, maxZ: 2.6, height: 3.4 };
 // Front counter sits close to the make line and oven (about 1.8 m of walkway behind it).
-export const COUNTER = { x0: -7, x1: 5.4, z0: -2.3, z1: -1.55, top: 1.05 };
+export const COUNTER = { x0: -6.2, x1: 5.4, z0: -2.3, z1: -1.55, top: 1.05 };
 export const DOORWAY = { z0: -0.9, z1: 1.6 }; // left wall, into the dining room
 export const DINING = { x0: -15, x1: -7 };
 export const BACK = { top: 0.92 };
@@ -215,7 +215,7 @@ export function buildRoom(scene) {
   for (let i = 0; i < 6; i++) box(0.48, 0.05, 0.48, boxMat, 2.4, COUNTER.top + 0.03 + i * 0.055, COUNTER.z1 - 0.1, room);
   for (let i = 0; i < 8; i++) {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.015, 20), white);
-    p.position.set(-6.3, COUNTER.top + 0.01 + i * 0.016, COUNTER.z1 - 0.15);
+    p.position.set(-5.8, COUNTER.top + 0.01 + i * 0.016, COUNTER.z1 - 0.15);
     room.add(p);
   }
 

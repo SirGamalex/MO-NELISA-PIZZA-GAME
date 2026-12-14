@@ -437,15 +437,20 @@ export function makeReadyPie(pz) {
   }
   pie.setBake(1);
   pie.baked = true;
-  if (pz.shape === 'square') {
+  autoCut(pie, pz);
+  return pie;
+}
+
+// cut a pie the right way for its recipe (used by workers and the slice case)
+export function autoCut(pie, pz) {
+  if (pie.shape === 'square') {
     for (const off of [-0.33, 0.33]) pie.addCut({ u: off, v: -1 }, { u: off, v: 1 });
     for (const off of [-0.5, 0, 0.5]) pie.addCut({ u: -1, v: off }, { u: 1, v: off });
   } else {
-    const n = pz.recipe.cut / 2;
+    const n = (pz?.recipe.cut ?? 8) / 2;
     for (let k = 0; k < n; k++) {
       const a = (k * Math.PI) / n;
       pie.addCut({ u: -Math.cos(a), v: -Math.sin(a) }, { u: Math.cos(a), v: Math.sin(a) });
     }
   }
-  return pie;
 }

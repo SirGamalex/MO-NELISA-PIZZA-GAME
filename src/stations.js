@@ -438,13 +438,18 @@ class Shelf extends Station {
     const p = g.held;
     if (!p || this.slots[i]) return;
     g.setHeld(null);
+    this.place(i, p);
+    g.audio?.thud();
+    g.refreshStationUI();
+  }
+  place(i, p) {
+    const g = this.game;
     this.slots[i] = p;
     g.scene.add(p.group);
     p.group.position.copy(g.room.props.shelfSlots[i]);
     p.group.rotation.set(0, 0, 0);
     p.group.scale.setScalar(0.55);
-    g.audio?.thud();
-    g.refreshStationUI();
+    if (g.active === this) g.refreshStationUI();
   }
   take(i) {
     const g = this.game;
@@ -666,7 +671,7 @@ export function createStations(game) {
   });
   const pass = new ServeStation(game, {
     id: 'pass', name: 'Pass (plates for the dining room)', orderType: 'dine', verb: 'plate', verbCap: 'Plate it',
-    pos: v3(-6.3, COUNTER.top + 0.05, COUNTER.z1 - 0.15), view: { pos: v3(-6.0, 1.9, -2.8), target: v3(-6.2, COUNTER.top, CZ) },
+    pos: v3(-5.6, COUNTER.top + 0.05, COUNTER.z1 - 0.15), view: { pos: v3(-5.5, 1.9, -2.8), target: v3(-5.6, COUNTER.top, CZ) },
   });
   return [new DoughStation(game), new MakeLine(game), new Shelf(game), new OvenStation(game), new FinishStation(game), new CuttingBoard(game), box, pass, new Register(game), new SliceCase(game)];
 }

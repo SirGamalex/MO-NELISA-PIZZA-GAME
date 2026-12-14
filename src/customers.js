@@ -6,6 +6,20 @@ const SKIN = ['#f1d3b6', '#d9a77c', '#b07a52', '#7d5236', '#4f3323', '#f6dcc6'];
 const SHIRT = ['#2f5d8a', '#8a2f3c', '#3f7a4a', '#d6a228', '#6b4c9a', '#e07b39', '#444b55', '#c9d3dc', '#1f7a7a'];
 const PANTS = ['#2b2f3a', '#4a3a2a', '#5a6a7a', '#1d1d1d', '#7a6a55'];
 const HAIR = ['#1a1209', '#4a2e16', '#8a5a2b', '#c9a15a', '#8a8a8a', '#2a1a10'];
+// people stop instead of walking into you; after a couple of seconds they squeeze past
+export function blockedByPlayer(npc, p, step, player, dt) {
+  if (!player) return false;
+  const dx = player.x - p.x, dz = player.z - p.z;
+  const d = Math.hypot(dx, dz);
+  const ahead = step.x * dx + step.z * dz > 0;
+  if (d < 0.62 && ahead) {
+    npc.blockT = (npc.blockT || 0) + dt;
+    return npc.blockT < 2.5;
+  }
+  npc.blockT = 0;
+  return false;
+}
+
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 
@@ -14,12 +28,46 @@ const SLOTS = [-1.9, -0.6, 0.7, 2.0, 3.2];
 export const SLICE_SPOT = 4.6;
 export const REGISTER_X = -3.6;
 const WAIT_Z = COUNTER.z1 + 1.1;
+// dining room: diners wait by the doorway to be seated (by a waiter if you have one)
+export const HOST_SPOT = new THREE.Vector3(-5.9, 0, 0.5);
+const DOORWAY_PT = new THREE.Vector3(-7.2, 0, 0.35);
+export const TABLES = [[-9.2, -1.2], [-9.2, 1.2], [-11.8, -1.2], [-11.8, 1.2], [-9.2, -3.6], [-11.8, -3.6], [-14, 0.4], [-14, -2.4]];
 
 export class Customers {
   constructor(scene, fountainSpot) {
     this.scene = scene;
     this.list = [];
     this.fountain = fountainSpot;
+    this.hasServer = false; // set by the game when a waiter is working
+    this.tablesTaken = new Set();
+  }
+
+  clear() {
+    for (const c of this.list) { c.group.removeFromParent(); c.plate?.removeFromParent(); }
+    this.list = [];
+    this.tablesTaken.clear();
+  }
+
+  freeTable() {
+    const i = TABLES.findIndex((_, k) => !this.tablesTaken.has(k));
+    return i < 0 ? (Math.random() * TABLES.length) | 0 : i;
+  }
+
+  // walk a diner (and their waiter, if any) to a table
+  seat(c) {
+    if (c.state !== 'host') return;
+    const i = this.freeTable();
+    this.tablesTaken.add(i);
+    c.table = i;
+    const [tx, tz] = TABLES[i];
+    c.path = [new THREE.Vector3(tx + 0.7, 0, tz)];
+    c.target = DOORWAY_PT.clone();
+    c.state = 'to_table';
+  }
+
+  tablePos(c) {
+    const [tx, tz] = TABLES[c.table ?? 0];
+    return new THREE.Vector3(tx, 0, tz);
   }
 
   spawn(order) {
@@ -47,9 +95,10 @@ export class Customers {
     g.add(bubble);
     g.position.copy(DOOR);
     this.scene.add(g);
-    const c = { group: g, bubble, order, target: new THREE.Vector3(), state: 'queue', t: 0, slotX: null };
+    const dine = order.type === 'dine';
+    const c = { group: g, bubble, order, target: dine ? HOST_SPOT.clone() : new THREE.Vector3(), state: dine ? 'host' : 'queue', t: 0, slotX: null, path: [] };
     this.list.push(c);
-    this.layoutQueue();
+    if (!dine) this.layoutQueue();
     return c;
   }
 
@@ -81,6 +130,17 @@ export class Customers {
   }
 
   leave(c, happy) {
+    if (c.order.type === 'dine' && happy && c.state === 'host') this.seat(c);
+    if (c.order.type === 'dine' && happy && (c.state === 'seated' || c.state === 'to_table')) {
+      // enjoy the pie first
+      c.state = 'eating';
+      c.eatT = 0;
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.03, 16), new THREE.MeshLambertMaterial({ color: '#d8a85a' }));
+      plate.position.copy(this.tablePos(c)).add(new THREE.Vector3(0.25, 0.8, 0));
+      this.scene.add(plate);
+      c.plate = plate;
+      return;
+    }
     if (happy && c.order.soda && !c.refilled) {
       // free refill on the way out (good for this visit only)
       c.refilled = true;
@@ -92,24 +152,48 @@ export class Customers {
     c.state = 'leaving';
     c.happy = happy;
     if (wasQueued) this.layoutQueue();
-    c.target = DOOR.clone().add(new THREE.Vector3(0, 0, 1.5));
+    const out = DOOR.clone().add(new THREE.Vector3(0, 0, 1.5));
+    if (c.table != null) {
+      this.tablesTaken.delete(c.table);
+      c.plate?.removeFromParent();
+      c.target = DOORWAY_PT.clone();
+      c.path = [HOST_SPOT.clone(), out];
+    } else if (c.order.type === 'dine') {
+      c.target = HOST_SPOT.clone();
+      c.path = [out];
+    } else {
+      c.target = out;
+      c.path = [];
+    }
     c.bubble.material.color.set(happy ? '#3fbf5a' : '#d23c2c');
   }
 
-  update(dt, camera) {
+  update(dt, camera, body = camera.position) {
     for (const c of [...this.list]) {
       c.t += dt;
       const p = c.group.position;
       const to = c.target.clone().sub(p);
       to.y = 0;
       const dist = to.length();
+      if (dist <= 0.05 && c.path?.length) {
+        c.target = c.path.shift();
+        continue;
+      }
       const walking = dist > 0.05;
       if (walking) {
         to.normalize();
-        p.addScaledVector(to, Math.min(dist, dt * 1.3));
+        if (!blockedByPlayer(c, p, to, body, dt)) p.addScaledVector(to, Math.min(dist, dt * 1.3));
         c.group.rotation.y = Math.atan2(to.x, to.z);
       } else if (c.state === 'walking_in') {
         c.state = 'waiting';
+      } else if (c.state === 'host') {
+        c.hostT = (c.hostT || 0) + dt;
+        if (!this.hasServer && c.hostT > 2.5) this.seat(c); // no waiter: they seat themselves
+      } else if (c.state === 'to_table') {
+        c.state = 'seated';
+      } else if (c.state === 'eating') {
+        c.eatT += dt;
+        if (c.eatT > 12) { c.state = 'done_eating'; this.leave(c, true); }
       } else if (c.state === 'to_soda' || c.state === 'refill') {
         c.fillT = (c.fillT || 0) + dt;
         c.group.rotation.y = Math.PI / 2; // face the fountain
@@ -130,11 +214,13 @@ export class Customers {
         continue;
       }
       if (c.state === 'waiting' || (c.state === 'queue' && !walking)) c.group.rotation.y = Math.PI; // face the counter
+      if ((c.state === 'seated' || c.state === 'eating') && !walking) c.group.rotation.y = -Math.PI / 2; // face the table
       // legs swing
       c.group.children.forEach((m) => {
         if (m.userData.leg !== undefined) m.rotation.x = walking ? Math.sin(c.t * 8 + m.userData.leg * 30) * 0.4 : 0;
       });
       // patience bar faces the camera
+      c.bubble.visible = c.state !== 'eating';
       if (c.state !== 'leaving') {
         const frac = Math.max(0, c.order.timeLeft / c.order.patience);
         c.bubble.scale.x = Math.max(0.02, frac);

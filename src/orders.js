@@ -94,8 +94,8 @@ export class Orders {
     const soda = type === 'soda' || (counter && (opts.soda ?? Math.random() < 0.25));
     const o = { id: nextOrderId++, type, pizzaId: id, soda, patience, timeLeft: patience, status: counter ? 'register' : 'open', customer: null, paid: 0 };
     this.list.push(o);
-    if (counter) o.customer = this.game.customers.spawn(o);
-    else this.addTicket(o);
+    o.customer = this.game.customers.spawn(o);
+    if (!counter) this.addTicket(o);
     const name = item(id).name;
     this.game.hud.toast(type === 'dine' ? `Dining room ticket: ${name}` : 'A customer is at the register.');
     this.game.audio?.ding();
@@ -193,7 +193,9 @@ export class Orders {
     if (o.type === 'slice') this.stats.slices++;
     else if (pizza(o.pizzaId)) this.stats.pies++;
     else this.stats.knots++;
-    if (o.customer) this.game.customers.leave(o.customer, stars > 0);
+    // with a waiter on, dining-room food waits at the pass until they carry it to the table
+    if (o.type === 'dine' && o.customer && stars > 0 && this.game.workers.list.some((w) => w.role === 'server')) o.awaitingDelivery = true;
+    else if (o.customer) this.game.customers.leave(o.customer, stars > 0);
     this.removeTicket(o);
   }
 

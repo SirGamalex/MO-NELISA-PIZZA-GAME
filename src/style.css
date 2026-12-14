@@ -104,3 +104,8 @@ button.small { font-size: 12px; padding: 5px 10px; }
 .staff-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .staff:empty { display: none; }
 #name-input { font-size: 16px; padding: 6px 10px; border-radius: 6px; border: 1px solid #ccb; }
+
+.staff-jobs { margin-top: 8px; border-top: 1px solid #d9c9ad; padding-top: 6px; }
+.staff-worker { display: grid; grid-template-columns: 70px 140px 1fr; gap: 8px; align-items: center; margin-top: 4px; }
+.staff-role { font: inherit; padding: 2px 4px; border-radius: 4px; }
+.staff-doing { color: #6b5a3e; }

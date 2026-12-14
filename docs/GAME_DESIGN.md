@@ -60,7 +60,18 @@ The fountain is on the customer side. Customers buy a cup at the register, fill 
 
 ## Workers
 
-Hire up to 4 (5 people working, counting you) from the pause menu or the end-of-day screen. Each costs $10 on day 1, plus $2.50 more for every day after that. Workers ring up customers, make orders from start to finish (about 2-star quality), serve slices, and keep the slice case stocked. Workers are made-up people.
+Hire up to 4 (5 people working, counting you) from the pause menu or the end-of-day screen. Each costs $10 on day 1, plus $2.50 more for every day after that. Workers are made-up people. Each one gets a job (click it in the staff list to change it):
+- **Cash register:** rings up customers and serves slices.
+- **Dough:** starts orders and keeps the slice case stocked.
+- **Make line:** sauce, cheese and toppings.
+- **Oven:** bakes, and pulls *your* pies out right when they're done (about 97%), onto the landing shelf.
+- **Cutting:** cuts, finishes and boxes/plates; also cuts your baked pies waiting on the shelf.
+- **Waiter:** seats dining-room guests at a table and carries plated food from the pass to them.
+- **Any job:** does whatever needs doing.
+
+Orders pass down the line from job to job. If nobody has the next job, the worker keeps going with it, so nothing gets stuck. Worker-made food is about 2-star quality. With no waiter, guests seat themselves and get their food right away.
+
+People are solid: you can't walk through customers or workers. They stop when you're in their way and squeeze past after a couple of seconds so nobody gets stuck.
 
 ## Orders
 
