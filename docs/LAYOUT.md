@@ -39,6 +39,11 @@ WAY    and wait along the counter                     fountain  |
 - **Behind-counter stations:** dough, make line, landing shelf and oven along the back wall. The pass, cash register, ticket rail, finish counter, cutting board, box station and slice case are along the front counter.
 - **Customer side:** stools, the line at the register, and the soda fountain on the right wall.
 
+## Outside (from Google Street View of 28 Lido Blvd, reference only, not used as textures)
+
+- Confirmed from Street View: single-storey building with a white front; black sign with white "MO'NELISA" letters above a long red awning; under the awning a patio fenced with low red panels, red chairs and tall bistro tables, green shrubs in planters; glass storefront with black frames and a door in the middle; sidewalk, then Lido Blvd. A pink neighbouring shop on the left and a brick building on the right (in the game they are generic, unnamed).
+- Dining room (Google Maps photo from 2018, may be out of date): dark red upper walls, white panelled wainscot, black ladder-back chairs, square tables, ceiling fans, wall sconces, big windows with white shades. Not applied yet.
+
 ## What's still a guess
 
 - The whole floor plan: which wall has the oven, where the slice case and register are, where the dining-room doorway is, counter length and shape.
@@ -46,6 +51,8 @@ WAY    and wait along the counter                     fountain  |
 - Wall and trim colors above the wainscot.
 
 ## Changelog
+
+- 2026-12-14: added the real front door, storefront, awning, patio with outdoor tables, street lights, and daylight that follows real sunset times.
 
 - 2026-12-14: first version, built from the project art list only (no photos yet).
 - 2026-12-14: tightened the room, made the dining room walkable, and added the register, landing shelf, cutting board and soda fountain (Gama's requests). The video Gama mentioned isn't in `reference/` yet.

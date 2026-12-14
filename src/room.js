@@ -8,6 +8,10 @@ export const COUNTER = { x0: -6.2, x1: 5.4, z0: -2.3, z1: -1.55, top: 1.05 };
 export const DOORWAY = { z0: -0.9, z1: 1.6 }; // left wall, into the dining room
 export const DINING = { x0: -15, x1: -7 };
 export const BACK = { top: 0.92 };
+// front door (glass, swings open) and the outdoor patio under the awning
+export const FRONT_DOOR = { x0: 1.0, x1: 2.0 };
+export const PATIO = { x0: -6.6, x1: 6.6, z1: 2.6 + 2.5 };
+export const OUTDOOR_TABLES = [[-5.2, 3.9], [-3.2, 3.9], [-1.1, 3.9], [3.9, 3.9], [5.7, 3.9]];
 
 const mats = {};
 function mat(key, make) {
@@ -28,6 +32,7 @@ export function buildRoom(scene) {
   scene.add(room);
   const colliders = []; // {x0,x1,z0,z1}
   const animated = [];
+  const props = {};
   const W = ROOM.maxX - ROOM.minX, D = ROOM.maxZ - ROOM.minZ, H = ROOM.height;
 
   const floorMat = std({ map: tex('concrete', 3, 2), roughness: 0.55 });
@@ -91,56 +96,147 @@ export function buildRoom(scene) {
   lintel.rotation.y = Math.PI / 2;
   room.add(lintel);
 
-  // Front wall: brick wainscot, big windows, door
+  // Front wall: brick wainscot, big windows and a real glass door (x 1.0-2.0) that swings open.
+  // Outside matches Street View of 28 Lido Blvd (reference only): white one-storey front, black
+  // "MO'NELISA" sign, long red awning over a fenced patio with red chairs and tall tables.
+  const DOOR_X0 = FRONT_DOOR.x0, DOOR_X1 = FRONT_DOOR.x1;
   const front = new THREE.Group();
   front.position.z = ROOM.maxZ;
   room.add(front);
-  const fbm = brickMat.clone();
-  fbm.map = brickMat.map.clone();
-  fbm.map.repeat.set(W / 1.2, 1);
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, wainH), fbm);
-  fl.position.y = wainH / 2;
-  fl.rotation.y = Math.PI;
-  front.add(fl);
+  const segs = [[ROOM.minX, DOOR_X0], [DOOR_X1, ROOM.maxX]];
+  for (const [x0, x1] of segs) {
+    const len = x1 - x0, mid = (x0 + x1) / 2;
+    const fbm = brickMat.clone();
+    fbm.map = brickMat.map.clone();
+    fbm.map.repeat.set(len / 1.2, 1);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(len, wainH), fbm);
+    fl.position.set(mid, wainH / 2, 0);
+    fl.rotation.y = Math.PI;
+    front.add(fl);
+    // outside face below the windows: red panel like the patio fence
+    box(len, wainH, 0.06, std({ color: '#7d1712' }), mid, wainH / 2, 0.04, front);
+  }
   const fu = new THREE.Mesh(new THREE.PlaneGeometry(W, H - 2.6), wallMat);
   fu.position.y = 2.6 + (H - 2.6) / 2;
   fu.rotation.y = Math.PI;
   front.add(fu);
-  const glass = new THREE.MeshStandardMaterial({ color: '#a9d6f0', transparent: true, opacity: 0.25, roughness: 0.05 });
-  const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.6), glass);
-  winGlass.position.y = 1.8;
-  winGlass.rotation.y = Math.PI;
-  front.add(winGlass);
-  for (let x = ROOM.minX; x <= ROOM.maxX + 0.01; x += 2) box(0.08, 1.6, 0.08, trim, x, 1.8, -0.02, front);
-  box(W, 0.08, 0.1, trim, 0, 2.6, -0.02, front);
-  // Outside: sidewalk, street, sky, red awning
+  const glass = new THREE.MeshStandardMaterial({ color: '#a9d6f0', transparent: true, opacity: 0.25, roughness: 0.05, side: THREE.DoubleSide });
+  for (const [x0, x1] of segs) {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 1.6), glass);
+    g.position.set((x0 + x1) / 2, 1.8, 0);
+    front.add(g);
+  }
+  const blackFrame = std({ color: '#1d1d1d', metalness: 0.3 });
+  for (let x = ROOM.minX; x <= ROOM.maxX + 0.01; x += 2) if (x < DOOR_X0 - 0.1 || x > DOOR_X1 + 0.1) box(0.08, 1.6, 0.1, blackFrame, x, 1.8, 0, front);
+  box(W, 0.08, 0.12, blackFrame, 0, 2.6, 0, front);
+  box(0.1, 2.6, 0.14, blackFrame, DOOR_X0 - 0.05, 1.3, 0, front);
+  box(0.1, 2.6, 0.14, blackFrame, DOOR_X1 + 0.05, 1.3, 0, front);
+  // the door: glass in a black frame, hinged on the left
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(DOOR_X0, 0, 0);
+  front.add(doorPivot);
+  const doorW = DOOR_X1 - DOOR_X0;
+  box(doorW, 0.1, 0.05, blackFrame, doorW / 2, 0.05, 0, doorPivot);
+  box(doorW, 0.1, 0.05, blackFrame, doorW / 2, 2.3, 0, doorPivot);
+  box(0.06, 2.3, 0.05, blackFrame, 0.03, 1.17, 0, doorPivot);
+  box(0.06, 2.3, 0.05, blackFrame, doorW - 0.03, 1.17, 0, doorPivot);
+  const dg = new THREE.Mesh(new THREE.PlaneGeometry(doorW - 0.1, 2.15), glass);
+  dg.position.set(doorW / 2, 1.17, 0);
+  doorPivot.add(dg);
+  box(0.04, 0.4, 0.06, std({ color: '#c0c0c0', metalness: 0.8, roughness: 0.3 }), doorW - 0.15, 1.1, 0.06, doorPivot);
+  box(doorW + 0.2, 0.3, 0.14, wallMat, doorW / 2, 2.75, 0, doorPivot.parent); // transom
+  props.frontDoor = doorPivot;
+  // outside face of the wall above the windows (white) and the parapet with the black sign
+  const facadeWhite = std({ color: '#f2f0ea' });
+  box(W + 0.3, H - 2.6 + 0.9, 0.12, white, 0, 2.6 + (H - 2.6 + 0.9) / 2, 0.1, front);
+  const frontSign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.6), new THREE.MeshBasicMaterial({ map: textSignTexture("MO'NELISA", null, '#151515', '#ffffff') }));
+  frontSign.position.set(0, 3.75, 0.17);
+  front.add(frontSign);
+
+  // ---- OUTSIDE ----
   const outside = new THREE.Group();
   outside.position.z = ROOM.maxZ;
   room.add(outside);
-  const walk = new THREE.Mesh(new THREE.PlaneGeometry(30, 4), std({ color: '#bdb7ad' }));
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(30, 4.4), std({ color: '#c9c3b8' }));
   walk.rotation.x = -Math.PI / 2;
-  walk.position.set(0, -0.01, 2);
+  walk.position.set(0, 0.0, 2.2);
   outside.add(walk);
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(40, 10), std({ color: '#4a4a4c' }));
+  box(30, 0.15, 0.2, std({ color: '#d8d2c6' }), 0, 0.02, 4.4, outside); // curb
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(60, 14), std({ color: '#4a4a4c' }));
   street.rotation.x = -Math.PI / 2;
-  street.position.set(0, -0.02, 9);
+  street.position.set(0, -0.1, 11.4);
   outside.add(street);
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), new THREE.MeshBasicMaterial({ color: '#9fd0f2' }));
-  sky.position.set(0, 6, 16);
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(120, 40), new THREE.MeshBasicMaterial({ color: '#9fd0f2' }));
+  sky.position.set(0, 10, 24);
   sky.rotation.y = Math.PI;
   outside.add(sky);
-  const awningMat = std({ color: '#b3201c', side: THREE.DoubleSide });
-  const awning = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.5, 1.4), awningMat);
-  awning.position.set(0, 2.95, 0.6);
-  awning.rotation.x = -Math.PI / 2 + 0.55;
-  outside.add(awning);
-  const valance = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.5, 0.3), awningMat);
-  valance.position.set(0, 2.53, 1.22);
+  props.sky = sky;
+  // neighbours: generic made-up storefronts on each side
+  box(10, 3.6, 6, std({ color: '#d9b8cf' }), -12.1, 1.8, -3, outside);
+  box(10, 3.4, 6, tex('brick') ? brickMat : std({ color: '#8a3a2a' }), 12.1, 1.7, -3, outside);
+  // the long red awning over the patio
+  const awningMat = std({ color: '#c42a22', side: THREE.DoubleSide });
+  const awn = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 2.9), awningMat);
+  awn.position.set(0, 2.75, 1.4);
+  awn.rotation.x = -Math.PI / 2 + 0.2;
+  outside.add(awn);
+  const valance = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 0.3), awningMat);
+  valance.position.set(0, 2.32, 2.82);
   outside.add(valance);
-  // name on the outside of the awning valance (seen from inside through glass, mirrored, so use a second sign inside)
-  const outSign = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.28), new THREE.MeshBasicMaterial({ map: textSignTexture("MO'NELISA", null, '#b3201c') }));
-  outSign.position.set(0, 2.53, 1.23);
-  outside.add(outSign);
+  for (const x of [-(W - 0.6) / 2, 0, (W - 0.6) / 2]) box(0.06, 2.3, 0.06, blackFrame, x, 1.15, 2.8, outside); // posts
+  // patio fence: low red panels with an opening in front of the door
+  const fence = std({ color: '#b3201c' });
+  const PZ = PATIO.z1 - ROOM.maxZ;
+  for (const [x0, x1] of [[PATIO.x0, DOOR_X0 - 0.1], [DOOR_X1 + 0.1, PATIO.x1]]) {
+    box(x1 - x0, 0.9, 0.06, fence, (x0 + x1) / 2, 0.45, PZ, outside);
+    colliders.push({ x0, x1, z0: PATIO.z1 - 0.05, z1: PATIO.z1 + 0.05 });
+  }
+  for (const x of [PATIO.x0, PATIO.x1]) {
+    box(0.06, 0.9, PZ, fence, x, 0.45, PZ / 2, outside);
+    colliders.push({ x0: x - 0.05, x1: x + 0.05, z0: ROOM.maxZ, z1: PATIO.z1 });
+  }
+  // outdoor seating: tall bistro tables with red chairs
+  const chairMat = std({ color: '#e0474c' });
+  const topMat = std({ color: '#3a2a22' });
+  for (const [tx, tz] of OUTDOOR_TABLES) {
+    const z = tz - ROOM.maxZ;
+    box(0.07, 1.05, 0.07, blackFrame, tx, 0.52, z, outside);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 18), topMat);
+    top.position.set(tx, 1.05, z);
+    outside.add(top);
+    for (const dx of [-0.55, 0.55]) {
+      box(0.38, 0.05, 0.38, chairMat, tx + dx, 0.75, z, outside);
+      box(0.05, 0.75, 0.05, chairMat, tx + dx, 0.37, z, outside);
+      box(0.05, 0.5, 0.38, chairMat, tx + dx * 1.35, 1.0, z, outside);
+    }
+    colliders.push({ x0: tx - 0.38, x1: tx + 0.38, z0: tz - 0.38, z1: tz + 0.38 });
+  }
+  // planters with shrubs by the fence
+  const pot = std({ color: '#5a5a5a' }), leaf = std({ color: '#3f7a3a' });
+  for (const x of [DOOR_X0 - 0.5, DOOR_X1 + 0.5]) {
+    box(0.5, 0.45, 0.5, pot, x, 0.22, PZ - 0.35, outside);
+    const sh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), leaf);
+    sh.position.set(x, 0.7, PZ - 0.35);
+    outside.add(sh);
+  }
+  // street lights (they come on after sunset)
+  props.streetLights = [];
+  for (const x of [-8, 8]) {
+    box(0.12, 4.2, 0.12, blackFrame, x, 2.1, 4.1, outside);
+    box(0.5, 0.1, 0.25, blackFrame, x, 4.2, 3.95, outside);
+    const l = new THREE.PointLight('#ffd9a0', 0, 9, 1.5);
+    l.position.set(x, 4.0, 3.9);
+    outside.add(l);
+    props.streetLights.push(l);
+  }
+  const patioLight = new THREE.PointLight('#ffe2b0', 0, 8, 1.5);
+  patioLight.position.set(0, 2.4, 1.3);
+  outside.add(patioLight);
+  props.streetLights.push(patioLight);
+  // keep you on the sidewalk
+  colliders.push({ x0: -15, x1: 15, z0: ROOM.maxZ + 4.3, z1: ROOM.maxZ + 5 });
+  colliders.push({ x0: -9.5, x1: -7, z0: ROOM.maxZ, z1: ROOM.maxZ + 5 });
+  colliders.push({ x0: 7, x1: 9.5, z0: ROOM.maxZ, z1: ROOM.maxZ + 5 });
 
   // Back wall sign
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshBasicMaterial({ map: textSignTexture("MO'NELISA", 'Italian Restaurant & Pizzeria') }));
@@ -169,7 +265,6 @@ export function buildRoom(scene) {
     box(0.22, 0.02, 0.18, std({ color: c }), -2.5 + i * 0.33, BACK.top + 0.09, -4.78, room);
   });
   // dough tray, flour bin, pan stack (clickable at the dough station)
-  const props = {};
   props.doughTray = box(0.6, 0.08, 0.4, std({ color: '#3a6ea5' }), -5.85, BACK.top + 0.06, -4.55, room);
   for (let i = 0; i < 6; i++) {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), std({ color: '#efe2c4' }));
@@ -377,11 +472,14 @@ export function buildRoom(scene) {
   colliders.push({ x0: ROOM.minX - 0.15, x1: ROOM.minX + 0.15, z0: doorZ1, z1: ROOM.maxZ + 1 });
   colliders.push({ x0: ROOM.maxX - 0.2, x1: ROOM.maxX + 1, z0: ROOM.minZ - 1, z1: ROOM.maxZ + 1 });
   colliders.push({ x0: ROOM.minX, x1: ROOM.maxX + 1, z0: ROOM.minZ - 1, z1: ROOM.minZ + 0.2 });
-  colliders.push({ x0: ROOM.minX, x1: ROOM.maxX + 1, z0: ROOM.maxZ - 0.2, z1: ROOM.maxZ + 1 });
+  colliders.push({ x0: ROOM.minX, x1: FRONT_DOOR.x0, z0: ROOM.maxZ - 0.2, z1: ROOM.maxZ + 0.15 });
+  colliders.push({ x0: FRONT_DOOR.x1, x1: ROOM.maxX + 1, z0: ROOM.maxZ - 0.2, z1: ROOM.maxZ + 0.15 });
 
   // Lights
-  scene.add(new THREE.HemisphereLight('#fff6e6', '#5a4030', 1.1));
+  props.hemi = new THREE.HemisphereLight('#fff6e6', '#5a4030', 1.1);
+  scene.add(props.hemi);
   const sun = new THREE.DirectionalLight('#fff4dc', 0.9);
+  props.sun = sun;
   sun.position.set(2, 8, 6);
   scene.add(sun);
   for (const [x, z] of [[-4, -3.4], [0, -3.4], [4, -3.4], [-4, 0.6], [2, 0.6]]) {

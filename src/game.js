@@ -5,6 +5,7 @@ import { createStations, judge } from './stations.js';
 import { Orders } from './orders.js';
 import { Customers, setTalk } from './customers.js';
 import { Talk } from './talk.js';
+import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
 import { Pad, BTN } from './gamepad.js';
@@ -43,6 +44,7 @@ export class Game {
     this.shelf = this.stations.find((s) => s.id === 'shelf');
     this.workers = new Workers(this);
     this.talk = new Talk();
+    this.daylight = new Daylight(this.scene, this.room.props);
     setTalk(this.talk);
     // people are solid: you can't walk through customers or workers
     this.player.bodies = () => [
@@ -178,6 +180,15 @@ export class Game {
     ];
   }
 
+  // the front door swings open when anyone is near it
+  updateDoor(dt) {
+    const d = this.room.props.frontDoor;
+    if (!d) return;
+    const near = this.people().some((p) => Math.abs(p.pos.x - 1.5) < 1.1 && Math.abs(p.pos.z - 2.6) < 1.3);
+    const want = near ? -1.45 : 0;
+    d.rotation.y += (want - d.rotation.y) * Math.min(1, dt * 6);
+  }
+
   // where your body is (at a station the camera zooms in, but you're still standing in front of it)
   get bodyPos() {
     return this.mode === 'station' && this.walkPose ? this.walkPose.pos : this.camera.position;
@@ -260,6 +271,9 @@ export class Game {
     this.workers.reset();
     this.workedToday = this.staff.length;
     const fresh = newOnDay(this.save.day);
+    this.daylight.times = sunTimes(); // today's real date
+    const { sunset } = this.daylight.times;
+    setTimeout(() => this.hud.toast(`Sunset today is ${fmt(sunset)}. It gets dark outside after that.`), 3500);
     setTimeout(() => this.hud.toast(`${this.save.name}, the shop is open!${fresh.length ? ` New today: ${fresh.map((p) => p.name).join(', ')}` : ''}`, 'good'), 500);
     this.mode = 'walk';
     this.paused = false;
@@ -691,6 +705,8 @@ export class Game {
       for (const s of this.stations) s.update(dt);
       this.customers.update(dt, this.camera, this.bodyPos, this.workers.list.map((w) => ({ pos: w.group.position, npc: w })));
       this.talk.update(dt, this.camera);
+      this.daylight.update(this.orders.minutes());
+      this.updateDoor(dt);
       if (!this.tutorial) this.talk.banter(dt, this.workers.list, this.customers.list);
       this.workers.update(dt);
       this.tutorial?.update(dt);

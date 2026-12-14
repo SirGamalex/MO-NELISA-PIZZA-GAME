@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { pizza, item, isSide } from './data.js';
 import { makeReadyPie, autoCut } from './pie.js';
-import { HOST_SPOT, stepNpc } from './customers.js';
+import { HOST_SPOT, stepNpc, routeTo, routeBack } from './customers.js';
 import { workerType } from './talk.js';
 
 export const MAX_STAFF = 10; // including the player (Gama: 10 max)
@@ -357,14 +357,13 @@ export class Workers {
         if (c.state === 'host' && g.customers.freeTable() < 0) { c.claimed = false; w.job = null; return; } // no free table yet
         if (c.state === 'host') {
           g.customers.seat(c);
-          const t = g.customers.tablePos(c);
-          this.walk(w, [[-7.2, 0.35], [t.x + 1.2, t.z]]);
+          this.walk(w, routeTo(c.table));
           j.phase = 1;
           w.wait = 1;
           return;
         }
       }
-      this.walk(w, [[-7.2, 0.35], [-6.5, -0.4]]);
+      this.walk(w, c.table != null ? routeBack(c.table) : [[-6.5, -0.4]]);
       w.job = null;
       return;
     }
@@ -374,8 +373,7 @@ export class Workers {
       if (j.phase === 0) {
         w.group.userData.carry.visible = true;
         if (c && c.state === 'host') g.customers.seat(c);
-        const t = c && c.table != null ? g.customers.tablePos(c) : new THREE.Vector3(-9.2, 0, -1.2);
-        this.toFloor(w, [[-7.2, 0.35], [t.x + 1.2, t.z]]);
+        this.toFloor(w, c && c.table != null ? routeTo(c.table) : [[-7.2, 0.35], [-8, -1.2]]);
         j.phase = 1;
         w.wait = 1;
         return;
@@ -383,7 +381,7 @@ export class Workers {
       o.awaitingDelivery = false;
       if (c) g.customers.leave(c, true); // starts eating
       w.group.userData.carry.visible = false;
-      this.walk(w, [[-7.2, 0.35], [-6.5, -0.4]]);
+      this.walk(w, c && c.table != null ? routeBack(c.table) : [[-7.2, 0.35], [-6.5, -0.4]]);
       w.job = null;
       return;
     }
@@ -498,8 +496,8 @@ export class Workers {
     if (j.stage === 'serve' && o?.type === 'dine' && w.role === 'server') {
       // waiter: carry it straight to the table
       if (o.customer?.state === 'host') this.game.customers.seat(o.customer);
-      const t = o.customer && o.customer.table != null ? this.game.customers.tablePos(o.customer) : new THREE.Vector3(-9.2, 0, -1.2);
-      this.toFloor(w, [[-7.2, 0.35], [t.x + 1.2, t.z]]);
+      const c = o.customer;
+      this.toFloor(w, c && c.table != null ? routeTo(c.table) : [[-7.2, 0.35], [-8, -1.2]]);
       j.toTable = true;
       w.wait = 1;
       return;
@@ -540,7 +538,7 @@ export class Workers {
     } else if (j.stage === 'serve') {
       this.serveReal(w, f, j.order2, j.toTable);
       w.job = null;
-      if (j.toTable) this.walk(w, [[-7.2, 0.35], [-6.5, -0.4]]);
+      if (j.toTable) this.walk(w, j.order2?.customer?.table != null ? routeBack(j.order2.customer.table) : [[-7.2, 0.35], [-6.5, -0.4]]);
       return;
     }
     this.passOn(w, f);

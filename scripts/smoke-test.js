@@ -50,6 +50,8 @@ const helpers = `
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // wait for a condition instead of a fixed time (slow PCs without a graphics card draw only a few frames a second)
   const until = async (fn, ms = 15000) => { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > ms) return false; await wait(50); } return true; };
+  // fast-forward a customer walking in from the sidewalk to the register
+  const arrive = (o) => { for (let i = 0; i < 600 && !g.orders.atRegister.includes(o); i++) g.customers.update(0.1, g.camera, g.bodyPos, []); return g.orders.atRegister.includes(o); };
   const st = (id) => g.stations.find((s) => s.id === id);
   const ray = (pie, u, v) => {
     const wp = new V();
@@ -88,6 +90,7 @@ const tut = await page.evaluate(`(async () => { ${helpers}
   if (!g.tutorial) throw new Error('tutorial did not start for a new save');
   g.camera.position.x += 1.5; await until(() => g.tutorial.order);
   const o = g.tutorial.order;
+  if (!arrive(o)) throw new Error('customer never reached the register'); // they walk in through the front door first
   await enter('register'); st('register').tools()[0].onClick(); await leave();
   log.push('rang up: ' + o.status + ' money ' + g.save.money.toFixed(2));
   g.target = { pizzaId: 'neapolitan', orderId: o.id };
@@ -105,6 +108,7 @@ const tut = await page.evaluate(`(async () => { ${helpers}
   await until(() => g.tutorial.sliceOrder);
   log.push('tutorial step ' + g.tutorial.step + ' mode ' + g.mode + ' paused ' + g.paused);
   const so = g.tutorial.sliceOrder;
+  if (!arrive(so)) throw new Error('slice customer never reached the register');
   await enter('register'); st('register').tools()[0].onClick();
   st('register').tools().find((t) => t.label.startsWith('Hand a cup')).onClick(); await leave();
   await enter('slice'); st('slice').tools().find((t) => t.label.startsWith('Serve')).onClick(); await leave();
@@ -123,6 +127,7 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('day ' + g.orders.day + ' slice case: ' + g.sliceCase.stock.map((s) => s.pizzaId + ' x' + s.slices).join(', '));
   if (g.sliceCase.stock.length !== 2) throw new Error('slice case should start with 2 pies');
   const k = g.orders.spawn({ type: 'togo', pizzaId: 'garlic_knots', soda: true });
+  if (!arrive(k)) throw new Error('knots customer never reached the register');
   await enter('register'); st('register').tools().find((t) => t.label.includes('#' + k.id)).onClick();
   if (!k.needsCup) throw new Error('soda customer should need a cup');
   st('register').tools().find((t) => t.label.startsWith('Hand a cup to #' + k.id)).onClick();

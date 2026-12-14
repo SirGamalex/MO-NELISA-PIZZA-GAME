@@ -1,6 +1,6 @@
 // Generic, made-up low-poly customers (never real staff or real people).
 import * as THREE from 'three';
-import { ROOM, COUNTER } from './room.js';
+import { ROOM, COUNTER, OUTDOOR_TABLES } from './room.js';
 
 const SKIN = ['#f1d3b6', '#d9a77c', '#b07a52', '#7d5236', '#4f3323', '#f6dcc6'];
 const SHIRT = ['#2f5d8a', '#8a2f3c', '#3f7a4a', '#d6a228', '#6b4c9a', '#e07b39', '#444b55', '#c9d3dc', '#1f7a7a'];
@@ -79,7 +79,25 @@ const WAIT_Z = COUNTER.z1 + 1.1;
 // dining room: diners wait by the doorway to be seated (by a waiter if you have one)
 export const HOST_SPOT = new THREE.Vector3(-5.9, 0, 0.5);
 const DOORWAY_PT = new THREE.Vector3(-7.2, 0, 0.35);
-export const TABLES = [[-9.2, -1.2], [-9.2, 1.2], [-11.8, -1.2], [-11.8, 1.2], [-9.2, -3.6], [-11.8, -3.6], [-14, 0.4], [-14, -2.4]];
+// dining room tables, then the outdoor patio tables (last)
+export const TABLES = [[-9.2, -1.2], [-9.2, 1.2], [-11.8, -1.2], [-11.8, 1.2], [-9.2, -3.6], [-11.8, -3.6], [-14, 0.4], [-14, -2.4],
+  ...OUTDOOR_TABLES.map(([x, z]) => [x, z, 'out'])];
+const IN_DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ - 0.7); // just inside the front door
+const OUT_DOOR = new THREE.Vector3(1.5, 0, ROOM.maxZ + 0.8); // just outside it
+const outdoors = (i) => TABLES[i]?.[2] === 'out';
+const GATE = new THREE.Vector3(1.5, 0, ROOM.maxZ + 3.3); // the patio opening, on the sidewalk
+const farAway = () => new THREE.Vector3(Math.random() < 0.5 ? -11 : 11, 0, ROOM.maxZ + 3.4); // down the sidewalk
+
+// walking routes between the customer side of the shop and a table (for waiters)
+export function routeTo(i, who = 'waiter') {
+  const [tx, tz] = TABLES[i];
+  if (!outdoors(i)) return [[-7.2, 0.35], [tx + (who === 'waiter' ? 1.2 : 0.7), tz]];
+  return [[IN_DOOR.x, IN_DOOR.z], [OUT_DOOR.x, OUT_DOOR.z], who === 'waiter' ? [tx, tz - 0.6] : [tx + 0.55, tz]];
+}
+export function routeBack(i) {
+  if (!outdoors(i)) return [[-7.2, 0.35], [-6.5, -0.4]];
+  return [[OUT_DOOR.x, OUT_DOOR.z], [IN_DOOR.x, IN_DOOR.z], [-6.5, -0.4]];
+}
 
 export class Customers {
   constructor(scene, fountainSpot) {
@@ -112,9 +130,9 @@ export class Customers {
     if (i < 0) return false; // every table is full: keep waiting
     this.tablesTaken.add(i);
     c.table = i;
-    const [tx, tz] = TABLES[i];
-    c.path = [new THREE.Vector3(tx + 0.7, 0, tz)];
-    c.target = DOORWAY_PT.clone();
+    const [first, ...rest] = routeTo(i, 'guest').map(([x, z]) => new THREE.Vector3(x, 0, z));
+    c.target = first;
+    c.path = rest;
     c.state = 'to_table';
     this.layoutHost();
     return true;
@@ -148,13 +166,17 @@ export class Customers {
     const bubble = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.05), new THREE.MeshBasicMaterial({ color: '#3fbf5a' }));
     bubble.position.y = 1.95 * h;
     g.add(bubble);
-    g.position.copy(DOOR);
     this.scene.add(g);
     const dine = order.type === 'dine';
     const c = { kind: 'customer', group: g, bubble, order, target: dine ? HOST_SPOT.clone() : new THREE.Vector3(), state: dine ? 'host' : 'queue', t: 0, slotX: null, path: [] };
     this.list.push(c);
-    if (!dine) this.layoutQueue();
-    else this.layoutHost();
+    // walk in from down the sidewalk, through the front door
+    g.position.copy(farAway());
+    c.after = c.state;
+    c.state = 'entering';
+    // keep right: come in on the left half of the door, leave on the right half
+    c.target = GATE.clone().setX(1.27);
+    c.path = [OUT_DOOR.clone().setX(1.27), IN_DOOR.clone().setX(1.27)];
     c.sayArrive = 1 + Math.random() * 2;
     return c;
   }
@@ -195,7 +217,7 @@ export class Customers {
       c.state = 'eating';
       c.eatT = 0;
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.03, 16), new THREE.MeshLambertMaterial({ color: '#d8a85a' }));
-      plate.position.copy(this.tablePos(c)).add(new THREE.Vector3(0.25, 0.8, 0));
+      plate.position.copy(this.tablePos(c)).add(outdoors(c.table) ? new THREE.Vector3(0.1, 1.09, 0) : new THREE.Vector3(0.25, 0.8, 0));
       this.scene.add(plate);
       c.plate = plate;
       return;
@@ -207,6 +229,7 @@ export class Customers {
       c.target.copy(this.fountain).add(new THREE.Vector3(0, 0, (Math.random() - 0.5) * 0.6));
       return;
     }
+    c.wasEntering = c.state === 'entering';
     const wasQueued = c.state === 'queue';
     const wasHost = c.state === 'host';
     c.state = 'leaving';
@@ -214,18 +237,18 @@ export class Customers {
     if (wasHost) this.layoutHost();
     c.happy = happy;
     if (wasQueued) this.layoutQueue();
-    const out = DOOR.clone().add(new THREE.Vector3(0, 0, 1.5));
+    const out = [IN_DOOR.clone().setX(1.73), OUT_DOOR.clone().setX(1.73), GATE.clone().setX(1.73), farAway()];
     if (c.table != null) {
       this.tablesTaken.delete(c.table);
       c.plate?.removeFromParent();
-      c.target = DOORWAY_PT.clone();
-      c.path = [HOST_SPOT.clone(), out];
-    } else if (c.order.type === 'dine') {
-      c.target = HOST_SPOT.clone();
-      c.path = [out];
+      if (outdoors(c.table)) { c.target = OUT_DOOR.clone().setX(1.73); c.path = [GATE.clone().setX(1.73), farAway()]; }
+      else { c.target = DOORWAY_PT.clone(); c.path = [HOST_SPOT.clone(), ...out]; }
+    } else if (c.wasEntering) {
+      c.target = GATE.clone().setX(1.73);
+      c.path = [farAway()];
     } else {
-      c.target = out;
-      c.path = [];
+      c.target = out[0];
+      c.path = out.slice(1);
     }
     c.bubble.material.color.set(happy ? '#3fbf5a' : '#d23c2c');
     TALK?.react(c, happy ? 'happy' : 'angry', { cooldown: 0, chance: happy ? 0.5 : 0.9 });
@@ -249,6 +272,10 @@ export class Customers {
         to.normalize();
         stepNpc(c, p, to, Math.min(dist, dt * 1.3), others, dt);
         c.group.rotation.y = Math.atan2(to.x, to.z);
+      } else if (c.state === 'entering') {
+        c.state = c.after;
+        if (c.state === 'queue') this.layoutQueue();
+        else this.layoutHost();
       } else if (c.state === 'walking_in') {
         c.state = 'waiting';
       } else if (c.state === 'host') {

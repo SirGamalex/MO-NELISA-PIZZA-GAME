@@ -37,8 +37,9 @@ export class Orders {
     return this.list.filter((o) => o.status === 'open');
   }
 
+  // customers standing at the register (not still walking in)
   get atRegister() {
-    return this.list.filter((o) => o.status === 'register');
+    return this.list.filter((o) => o.status === 'register' && o.customer?.state !== 'entering');
   }
 
   get active() {
@@ -238,9 +239,13 @@ export class Orders {
     this.removeTicket(o);
   }
 
+  // in-game time in minutes after midnight (11:00 AM to 9:00 PM)
+  minutes() {
+    return 11 * 60 + (Math.min(this.time, DAY_LENGTH) / DAY_LENGTH) * 600;
+  }
+
   clock() {
-    // 11:00 AM to 9:00 PM
-    const mins = 11 * 60 + (Math.min(this.time, DAY_LENGTH) / DAY_LENGTH) * 600;
+    const mins = this.minutes();
     const h = Math.floor(mins / 60), m = Math.floor(mins % 60);
     const hh = ((h + 11) % 12) + 1;
     return `${hh}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
