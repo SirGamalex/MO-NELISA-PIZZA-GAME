@@ -46,7 +46,8 @@ export class Game {
     this.target = null;
     this.tween = null;
     this.trashArmed = 0;
-    this.clock = new THREE.Clock();
+    this.timer = new THREE.Timer();
+    this.timer.connect?.(document);
     this.uiTimer = 0;
 
     this.bindInput();
@@ -324,7 +325,8 @@ export class Game {
 
   // ---------- loop ----------
   frame() {
-    const dt = Math.min(0.05, this.clock.getDelta());
+    this.timer.update();
+    const dt = Math.min(0.05, this.timer.getDelta());
     for (const a of this.room.animated) a(dt);
     const running = this.mode === 'station' || this.mode === 'tween' || (this.mode === 'walk' && !this.paused);
 
