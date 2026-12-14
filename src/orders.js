@@ -6,7 +6,9 @@ import { menuForDay, sidesForDay, pizza, item, orderPrice, money, SODA } from '.
 export const DAY_LENGTH = 420; // seconds of real time per shift
 // Customers are patient (Gama asked for longer waits).
 export const PATIENCE = { register: 150, togo: 480, dine: 540, slice: 200 };
-const MAX_OPEN = 4;
+const MAX_OPEN = 4; // with no workers; every worker adds more (so the shop stays slammed)
+// rushes, as a fraction of the shift (11 AM - 9 PM): lunch ~12:00-1:30, dinner ~6:00-7:30
+const RUSHES = [{ name: 'Lunch rush', from: 0.1, to: 0.25 }, { name: 'Dinner rush', from: 0.7, to: 0.85 }];
 
 let nextOrderId = 1;
 
@@ -22,6 +24,7 @@ export class Orders {
     this.day = day;
     this.time = 0;
     this.nextSpawn = 5;
+    this.rushName = null;
     for (const o of this.list) this.removeTicket(o);
     this.list = [];
     this.stats = { served: 0, missed: 0, earned: 0, tips: 0, stars: 0, pies: 0, slices: 0, knots: 0, refunds: 0, sodas: 0 };
@@ -51,10 +54,20 @@ export class Orders {
       this.time += dt;
       if (!this.dayOver) {
         this.nextSpawn -= dt;
+        const staff = this.game.workers.list.length;
+        const f = this.time / DAY_LENGTH;
+        const rush = RUSHES.find((r) => f >= r.from && f < r.to);
+        if (rush && this.rushName !== rush.name) {
+          this.rushName = rush.name;
+          this.game.hud.toast(`${rush.name}! Here they come...`, 'bad');
+        } else if (!rush) this.rushName = null;
         if (this.nextSpawn <= 0) {
-          if (this.active.length < MAX_OPEN) this.spawn();
+          const maxOpen = MAX_OPEN + staff * 3 + (rush ? 2 + staff : 0);
+          // more workers = more customers; rushes bring groups through the door at once
+          const group = rush ? 1 + Math.floor(Math.random() * (2 + Math.min(2, staff))) : staff >= 2 && Math.random() < 0.3 ? 2 : 1;
+          for (let k = 0; k < group && this.active.length < maxOpen; k++) this.spawn();
           const busy = 1 - Math.min(0.35, this.day * 0.04);
-          this.nextSpawn = (34 + Math.random() * 26) * busy;
+          this.nextSpawn = ((34 + Math.random() * 26) * busy) / (1 + staff * 0.75) / (rush ? 1.8 : 1);
         }
       }
     }

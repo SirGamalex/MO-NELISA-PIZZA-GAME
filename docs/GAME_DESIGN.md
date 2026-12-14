@@ -69,6 +69,8 @@ Hire up to 4 (5 people working, counting you) from the pause menu or the end-of-
 - **Waiter:** seats dining-room guests at a table and carries plated food from the pass to them.
 - **Any job:** does whatever needs doing.
 
+**More staff = more customers.** Every worker raises how many orders can be open at once and how fast people come in, and lunch (about 12-1:30) and dinner (about 6-7:30) rushes send groups through the door together. In testing, 4 workers alone with no help from you served 28 and lost 10, so you still have to hustle.
+
 **You have a job too.** All 5 people working (you included) get one. Workers on "Any job" leave your job to you. Two people can share a job.
 
 **Hand things to workers.** Holding food, look at a worker and press E (A on a controller) to hand it over. They do their step and pass it to whoever has the next job: dough worker stretches, oven worker bakes and pulls it on time, cutter cuts, then it's boxed/plated, or a waiter carries it to the table. If nobody has the next job, they do it themselves. Food nobody ordered goes in the slice case or on the landing shelf. Handed food is judged like yours (toppings aren't added by workers).
