@@ -194,6 +194,13 @@ const day = await page.evaluate(`(async () => { ${helpers}
   g.shops.open(seen); g.shops.buy();
   log.push('shop sign seen: ' + (seen && seen.id) + ', owned: ' + g.save.owned.join(',') + ', mode after: ' + g.mode + ', daily shop income: ' + JSON.stringify(g.shops.dailyIncome()));
   if (!seen || !g.shops.owns('brick') || g.mode !== 'walk') throw new Error('could not buy the shop');
+  // open a location in New York City, work a day there (city outside), then go home
+  g.save.money = 9000;
+  g.cities.show(null); g.cities.open('nyc'); g.cities.workAt('nyc'); g.cities.close(); g.cities.startDay();
+  log.push('city: ' + g.save.location + ', city visible ' + g.cities.group.visible + ', town hidden ' + !g.townGroup.visible + ', income ' + JSON.stringify(g.cities.dailyIncome()));
+  if (g.save.location !== 'nyc' || !g.cities.group.visible || g.townGroup.visible) throw new Error('city location did not switch');
+  g.cities.workAt('home'); g.cities.startDay();
+  if (g.townGroup.visible !== true) throw new Error('did not come home');
   g.save.money = cash0;
   g.camera.position.set(-4.15, 1.65, -3.0);
   g.workedToday = 4;

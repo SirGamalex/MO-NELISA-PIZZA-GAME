@@ -7,6 +7,7 @@ import { Customers, setTalk } from './customers.js';
 import { Talk } from './talk.js';
 import { Kids } from './kids.js';
 import { Shops } from './shops.js';
+import { Cities } from './cities.js';
 import { buildTown } from './town.js';
 import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
@@ -38,8 +39,9 @@ export class Game {
     this.audio = new Sfx();
     this.pad = new Pad();
     this.room = buildRoom(this.scene);
-    const { lots } = buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
+    const { lots, town } = buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
     this.lots = lots;
+    this.townGroup = town;
     this.player = new Player(this.camera, this.canvas, this.room.colliders);
     this.customers = new Customers(this.scene, this.room.props.fountainSpot);
     this.orders = new Orders(this);
@@ -51,6 +53,7 @@ export class Game {
     this.talk = new Talk();
     this.kids = new Kids(this);
     this.shops = new Shops(this, this.lots);
+    this.cities = new Cities(this, this.townGroup);
     this.daylight = new Daylight(this.scene, this.room.props);
     this.customers.onOrdered = (o) => this.orders.printDine(o);
     setTalk(this.talk);
@@ -276,6 +279,7 @@ export class Game {
     this.endTutorial(false);
     this.clearDay();
     this.orders.auto = true;
+    this.cities.startDay();
     this.orders.reset(this.save.day);
     this.sliceCase.stockStart(START_SLICES);
     this.workers.setStaff(this.staff);
@@ -348,7 +352,7 @@ export class Game {
     const day = this.save.day;
     st.wages = (this.workedToday || 0) * wageFor(day);
     this.addMoney(-st.wages);
-    st.shops = this.shops.dailyIncome();
+    st.shops = [...this.shops.dailyIncome(), ...this.cities.dailyIncome()];
     for (const [, n] of st.shops) this.addMoney(n);
     this.save.totalServed += st.served;
     const shopIncome = st.shops.reduce((a, [, n]) => a + n, 0);
@@ -591,6 +595,8 @@ export class Game {
       this.showTitle();
     });
     on('btn-next', () => this.startDay());
+    on('btn-cities', () => this.cities.show(document.getElementById('summary')));
+    on('btn-cities-pause', () => this.cities.show(document.getElementById('pause')));
     on('tut-finish', () => this.endTutorial(true));
     on('tut-skip', () => this.endTutorial(true));
     on('btn-skip-tut', () => { this.hud.show('pause', false); this.paused = false; this.endTutorial(true); });

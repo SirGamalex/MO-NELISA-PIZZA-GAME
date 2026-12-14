@@ -123,3 +123,7 @@ Five buildings near MO'NELISA are empty storefronts you can walk into: the three
 | Brick building across Bellmore | $1,600 | MO'NELISA Catering Hall | +$60 a day |
 
 Prices and perks are my first guesses for balance; tell me if they feel off.
+
+## Opening in other cities
+
+Press **Locations** on the end-of-day screen or in the pause menu. You can open MO'NELISA in New York City ($4,000), Boston, Philadelphia, Chicago, Miami, Washington D.C., Las Vegas or Los Angeles ($10,000). Each location you own earns $80 to $150 at the end of every day (a made-up manager runs it). Pick **Work here next** to spend the next day at one of them. The shop inside is the same, but outside is a city block with towers and yellow cabs, the sign shows the city's name, and 25% more customers come in. On those days a manager runs Point Lookout for $90. Point Lookout is always home.

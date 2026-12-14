@@ -54,7 +54,8 @@ Build one phase at a time. The game must be playable after every phase. After ea
 
 ## Phase 8 (later, Gama's ideas, 2026-12-14): Grow the business
 - [x] Buy neighbouring shops and empty storefronts on the main street; customize your restaurant. MO'NELISA stays the starting point and the heart of the game. Built 2026-12-14: 5 walk-in storefronts (3 west neighbours, the brick building across Bellmore, the white shop across Lido) that become MO'NELISA Gelato / Cafe / Delivery / Pizza School / Catering Hall, each with a perk.
-- Open locations in major US cities.
+- [x] Open locations in major US cities. Built 2026-12-14: Locations screen (end of day / pause) with 8 cities; each earns money daily, and you can work a day at one (same shop, city block outside, 25% more customers) while a manager runs Point Lookout.
+- Later: each city's own street and landmarks, and a different shop layout per city.
 - [x] Kids come in with drawings and ask to pin them on a board in the shop; say yes and it goes up (generic made-up drawings). Built 2026-12-14: up to 3 kids a day, board by the front door holds 12, drawings are saved.
 
 ## Phase 6: Co-op multiplayer

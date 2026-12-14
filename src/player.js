@@ -93,6 +93,7 @@ export class Player {
 
   hits(x, z) {
     for (const c of this.colliders) {
+      if (c.off?.()) continue;
       if (x + RADIUS > c.x0 && x - RADIUS < c.x1 && z + RADIUS > c.z0 && z - RADIUS < c.z1) return true;
     }
     return false;

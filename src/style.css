@@ -124,3 +124,11 @@ body.in-menu #app, body.in-menu #hud { visibility: hidden; }
   background: repeating-linear-gradient(90deg, #c42a22 0 60px, #f2f0ea 60px 120px);
   clip-path: polygon(0 0, 100% 0, 100% 70%, 97% 100%, 94% 70%, 91% 100%, 88% 70%, 85% 100%, 82% 70%, 79% 100%, 76% 70%, 73% 100%, 70% 70%, 67% 100%, 64% 70%, 61% 100%, 58% 70%, 55% 100%, 52% 70%, 49% 100%, 46% 70%, 43% 100%, 40% 70%, 37% 100%, 34% 70%, 31% 100%, 28% 70%, 25% 100%, 22% 70%, 19% 100%, 16% 70%, 13% 100%, 10% 70%, 7% 100%, 4% 70%, 1% 100%, 0 70%);
 }
+
+/* locations (cities) */
+.panel.cities { max-width: 640px; }
+.cities-list { max-height: 52vh; overflow-y: auto; text-align: left; margin: 10px 0; }
+.city-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border-bottom: 1px solid #e8dccb; }
+.city-row.here { background: #fbeee0; }
+.city-row small { color: #6a5040; }
+.here-tag { font-weight: 700; color: #7a1a14; }

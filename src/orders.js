@@ -68,7 +68,7 @@ export class Orders {
           const group = rush ? 1 + Math.floor(Math.random() * (2 + Math.min(2, staff))) : staff >= 2 && Math.random() < 0.3 ? 2 : 1;
           for (let k = 0; k < group && this.active.length < maxOpen; k++) this.spawn();
           const busy = 1 - Math.min(0.35, this.day * 0.04);
-          this.nextSpawn = ((34 + Math.random() * 26) * busy) / (1 + staff * 0.75) / (rush ? 1.8 : 1) / (this.game.shops?.customerBoost ?? 1);
+          this.nextSpawn = ((34 + Math.random() * 26) * busy) / (1 + staff * 0.75) / (rush ? 1.8 : 1) / (this.game.shops?.customerBoost ?? 1) / (this.game.cities?.customerBoost ?? 1);
         }
       }
     }
