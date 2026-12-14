@@ -11,32 +11,58 @@ const HAIR = ['#1a1209', '#4a2e16', '#8a5a2b', '#c9a15a', '#8a8a8a', '#2a1a10'];
 const NPC_GAP = 0.5; // centre-to-centre distance two people keep
 const PLAYER_GAP = 0.62;
 const _side = new THREE.Vector3();
+let TALK = null;
+export const setTalk = (t) => { TALK = t; };
+let blocker = null;
 function clear(npc, x, z, from, others) {
   for (const o of others) {
     if (o.pos === npc.group.position) continue;
     const gap = o.player ? PLAYER_GAP : NPC_GAP;
     const dNew = Math.hypot(x - o.pos.x, z - o.pos.z);
-    if (dNew < gap && dNew < Math.hypot(from.x - o.pos.x, from.z - o.pos.z) - 1e-4) return false;
+    if (dNew < gap && dNew < Math.hypot(from.x - o.pos.x, from.z - o.pos.z) - 1e-4) { blocker = o; return false; }
   }
   return true;
 }
+const _away = new THREE.Vector3();
+// the person in the way hears "Behind!" and steps aside (if they're just standing there)
+function askToMove(npc, o, dir) {
+  const other = o.npc;
+  if (!other || other.path?.length) return;
+  if (other.kind === 'customer' && other.group.position.distanceTo(other.target) > 0.05) return; // walking, they'll clear
+  if (TALK) TALK.exchange(npc, npc.kind === 'worker' ? 'behind' : 'blocked', other, 'makeway', 0.7);
+  if ((other.movedT || 0) > 0) return;
+  // step to the side of the walker's path
+  const op = other.group.position;
+  _away.set(-dir.z, 0, dir.x);
+  if (_away.dot(op.clone().sub(npc.group.position)) < 0) _away.negate();
+  const nx = op.x + _away.x * 0.45, nz = op.z + _away.z * 0.45;
+  // stay in your area: workers behind the counter, customers in front of it
+  const z = other.kind === 'worker' ? (op.z < -2.2 ? Math.min(-2.65, Math.max(-3.95, nz)) : nz) : Math.max(-1.25, nz);
+  op.set(op.x + (nx - op.x) * 0.5, 0, op.z + (z - op.z) * 0.5);
+  other.movedT = 1.2;
+}
 // move npc toward its target by up to `len`, stepping around people; returns true if it moved
 export function stepNpc(npc, p, dir, len, others, dt) {
+  if (npc.movedT > 0) npc.movedT -= dt;
   if (clear(npc, p.x + dir.x * len, p.z + dir.z * len, p, others)) {
     p.addScaledVector(dir, len);
     npc.blockT = 0;
     return true;
   }
+  const b = blocker;
+  if ((npc.blockT || 0) > 0.25 && b && !b.player) askToMove(npc, b, dir);
+  if ((npc.blockT || 0) > 0.6 && b?.player && TALK) TALK.react(npc, npc.kind === 'worker' ? 'behind' : 'blocked', { cooldown: 5 });
+  if ((npc.blockT || 0) > 2) { p.addScaledVector(dir, len); npc.blockT += dt; return true; } // squeeze past
   // try to step around them (keep to the right first)
   for (const a of [-0.9, 0.9, -1.6, 1.6]) {
     _side.copy(dir).applyAxisAngle(THREE.Object3D.DEFAULT_UP, a);
     if (clear(npc, p.x + _side.x * len * 0.8, p.z + _side.z * len * 0.8, p, others)) {
       p.addScaledVector(_side, len * 0.8);
+      npc.blockT = (npc.blockT || 0) + dt * 0.5; // dancing around still counts as stuck
       return true;
     }
   }
   npc.blockT = (npc.blockT || 0) + dt;
-  if (npc.blockT > 2.5) { p.addScaledVector(dir, len); return true; } // squeeze past
   return false;
 }
 
@@ -125,10 +151,11 @@ export class Customers {
     g.position.copy(DOOR);
     this.scene.add(g);
     const dine = order.type === 'dine';
-    const c = { group: g, bubble, order, target: dine ? HOST_SPOT.clone() : new THREE.Vector3(), state: dine ? 'host' : 'queue', t: 0, slotX: null, path: [] };
+    const c = { kind: 'customer', group: g, bubble, order, target: dine ? HOST_SPOT.clone() : new THREE.Vector3(), state: dine ? 'host' : 'queue', t: 0, slotX: null, path: [] };
     this.list.push(c);
     if (!dine) this.layoutQueue();
     else this.layoutHost();
+    c.sayArrive = 1 + Math.random() * 2;
     return c;
   }
 
@@ -201,11 +228,12 @@ export class Customers {
       c.path = [];
     }
     c.bubble.material.color.set(happy ? '#3fbf5a' : '#d23c2c');
+    TALK?.react(c, happy ? 'happy' : 'angry', { cooldown: 0, chance: happy ? 0.5 : 0.9 });
   }
 
   update(dt, camera, body = camera.position, people = []) {
-    const others = [{ pos: body, player: true }, ...people.map((pos) => ({ pos })),
-      ...this.list.filter((c) => c.state !== 'leaving').map((c) => ({ pos: c.group.position }))];
+    const others = [{ pos: body, player: true }, ...people,
+      ...this.list.filter((c) => c.state !== 'leaving').map((c) => ({ pos: c.group.position, npc: c }))];
     for (const c of [...this.list]) {
       c.t += dt;
       const p = c.group.position;
@@ -228,6 +256,7 @@ export class Customers {
         if (!this.hasServer && c.hostT > 2.5) this.seat(c); // no waiter: they seat themselves
       } else if (c.state === 'to_table') {
         c.state = 'seated';
+        TALK?.react(c, 'seated', { chance: 0.4 });
       } else if (c.state === 'eating') {
         c.eatT += dt;
         if (c.eatT > 12) { c.state = 'done_eating'; this.leave(c, true); }
@@ -252,6 +281,10 @@ export class Customers {
       }
       if (c.state === 'waiting' || (c.state === 'queue' && !walking)) c.group.rotation.y = Math.PI; // face the counter
       if ((c.state === 'seated' || c.state === 'eating') && !walking) c.group.rotation.y = -Math.PI / 2; // face the table
+      // chatter
+      if (c.sayArrive > 0 && (c.sayArrive -= dt) <= 0) TALK?.react(c, 'arrive', { chance: 0.45 });
+      const left = c.order.timeLeft / c.order.patience;
+      if (left < 0.3 && !c.saidLong && c.state !== 'leaving' && c.order.status !== 'done') { c.saidLong = true; TALK?.react(c, 'waitLong', { cooldown: 0 }); }
       // legs swing
       c.group.children.forEach((m) => {
         if (m.userData.leg !== undefined) m.rotation.x = walking ? Math.sin(c.t * 8 + m.userData.leg * 30) * 0.4 : 0;

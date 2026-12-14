@@ -3,7 +3,8 @@ import { buildRoom } from './room.js';
 import { Player } from './player.js';
 import { createStations, judge } from './stations.js';
 import { Orders } from './orders.js';
-import { Customers } from './customers.js';
+import { Customers, setTalk } from './customers.js';
+import { Talk } from './talk.js';
 import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
 import { Pad, BTN } from './gamepad.js';
@@ -41,6 +42,8 @@ export class Game {
     this.oven = this.stations.find((s) => s.id === 'oven');
     this.shelf = this.stations.find((s) => s.id === 'shelf');
     this.workers = new Workers(this);
+    this.talk = new Talk();
+    setTalk(this.talk);
     // people are solid: you can't walk through customers or workers
     this.player.bodies = () => [
       ...this.customers.list.filter((c) => c.state !== 'leaving').map((c) => c.group.position),
@@ -170,8 +173,8 @@ export class Game {
   people() {
     return [
       { pos: this.bodyPos, player: true },
-      ...this.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ pos: c.group.position })),
-      ...this.workers.list.map((w) => ({ pos: w.group.position })),
+      ...this.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ pos: c.group.position, npc: c })),
+      ...this.workers.list.map((w) => ({ pos: w.group.position, npc: w })),
     ];
   }
 
@@ -181,7 +184,7 @@ export class Game {
   }
 
   // ---------- staff ----------
-  // your own job (all 5 people, you included, get one)
+  // your own job (everyone working, you included, gets one)
   get myRole() { return this.save.myRole || 'any'; }
 
   get staff() {
@@ -304,6 +307,7 @@ export class Game {
     for (const s of this.sliceCase.stock) s.pie.dispose();
     this.sliceCase.stock = [];
     this.customers.clear();
+    this.talk?.clear();
     this.workers.reset();
     this.orders.reset(this.orders.day);
     this.refreshRecipe();
@@ -685,7 +689,9 @@ export class Game {
       this.player.update(dt, this.pad);
       this.orders.update(dt);
       for (const s of this.stations) s.update(dt);
-      this.customers.update(dt, this.camera, this.bodyPos, this.workers.list.map((w) => w.group.position));
+      this.customers.update(dt, this.camera, this.bodyPos, this.workers.list.map((w) => ({ pos: w.group.position, npc: w })));
+      this.talk.update(dt, this.camera);
+      if (!this.tutorial) this.talk.banter(dt, this.workers.list, this.customers.list);
       this.workers.update(dt);
       this.tutorial?.update(dt);
       if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();

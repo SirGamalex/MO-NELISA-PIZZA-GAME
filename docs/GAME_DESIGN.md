@@ -60,7 +60,7 @@ The fountain is on the customer side. Customers buy a cup at the register, fill 
 
 ## Workers
 
-Hire up to 4 (5 people working, counting you) from the pause menu or the end-of-day screen. Each costs $10 on day 1, plus $2.50 more for every day after that. Workers are made-up people. Each one gets a job (click it in the staff list to change it):
+Hire up to 9 (10 people working, counting you) from the pause menu or the end-of-day screen. Each costs $10 on day 1, plus $2.50 more for every day after that. Workers are made-up people. Each one gets a job (click it in the staff list to change it):
 - **Cash register:** rings up customers and serves slices.
 - **Dough:** starts orders and keeps the slice case stocked.
 - **Make line:** sauce, cheese and toppings.
@@ -71,7 +71,11 @@ Hire up to 4 (5 people working, counting you) from the pause menu or the end-of-
 
 **More staff = more customers.** Every worker raises how many orders can be open at once and how fast people come in, and lunch (about 12-1:30) and dinner (about 6-7:30) rushes send groups through the door together. In testing, 4 workers alone with no help from you served 28 and lost 10, so you still have to hustle.
 
-**You have a job too.** All 5 people working (you included) get one. Workers on "Any job" leave your job to you. Two people can share a job.
+**Workers and customers talk.** Every NPC has a personality (workers: old-school, sarcastic, hype, sweet, jokester; customers: beach-goers and regulars) and says lines in a bubble over their head that fit what's happening: "Behind!" when someone's in the way (the other person answers and steps aside), "Pie's out!", handoffs, long waits, rushes, and idle chit-chat with each other. All lines are written into the game (no AI service needed).
+
+**Carrying pies down the line.** When a worker finishes their step and someone else has the next job, they carry it to that person's station instead of leaving it behind. The oven bakes pies by itself (3 decks), so the oven worker only loads and pulls.
+
+**You have a job too.** Everyone working (you included) gets one. Workers on "Any job" leave your job to you. Two people can share a job.
 
 **Hand things to workers.** Holding food, look at a worker and press E (A on a controller) to hand it over. They do their step and pass it to whoever has the next job: dough worker stretches, oven worker bakes and pulls it on time, cutter cuts, then it's boxed/plated, or a waiter carries it to the table. If nobody has the next job, they do it themselves. Food nobody ordered goes in the slice case or on the landing shelf. Handed food is judged like yours (toppings aren't added by workers).
 

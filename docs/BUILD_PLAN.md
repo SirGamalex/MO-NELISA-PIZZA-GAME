@@ -32,7 +32,7 @@ Build one phase at a time. The game must be playable after every phase. After ea
 - Patient customers, refunds on walk-outs, cheese + pepperoni in the slice case every morning
 - Prices from Gama ($22 cheese pie, $4 slice), new unlock order (2 pies, then 3 a day)
 - Garlic knots ($2), soda fountain ($5 cup, refills that visit), gluten-free and vegan 10" pies
-- Hired workers ($10/day +$2.50 each day, 5 people max counting you)
+- Hired workers ($10/day +$2.50 each day, 10 people max counting you (raised from 5 on 2026-12-14))
 - Multiplayer plan (`MULTIPLAYER_PLAN.md`)
 
 ## Phase 4: Match the real room (needs photos)

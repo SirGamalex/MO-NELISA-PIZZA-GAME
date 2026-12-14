@@ -4,7 +4,7 @@ Gama's goal: MO'NELISA is a stressful game that's best with friends. Everyone wo
 
 ## What co-op looks like
 
-- **2 to 5 people working, counting hired workers.** The 5-person staff limit stays the same: each friend who joins takes one of the spots a hired worker would use.
+- **2 to 10 people working, counting hired workers.** The 10-person staff limit stays the same: each friend who joins takes one of the spots a hired worker would use.
 - Everyone shares one shop, one day clock, one bank, and one set of orders.
 - One player hosts. Their save slot is the shop that gets played, and friends join it.
 - Anyone can do any station. Natural roles show up on their own: register, dough, make line, oven, cut and serve.

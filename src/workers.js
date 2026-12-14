@@ -12,8 +12,9 @@ import * as THREE from 'three';
 import { pizza, item, isSide } from './data.js';
 import { makeReadyPie, autoCut } from './pie.js';
 import { HOST_SPOT, stepNpc } from './customers.js';
+import { workerType } from './talk.js';
 
-export const MAX_STAFF = 5; // including the player
+export const MAX_STAFF = 10; // including the player (Gama: 10 max)
 export const wageFor = (day) => 10 + 2.5 * (Math.max(1, day) - 1);
 export const ROLES = [
   { id: 'any', name: 'Any job' },
@@ -26,8 +27,8 @@ export const ROLES = [
 ];
 export const roleName = (id) => ROLES.find((r) => r.id === id)?.name ?? id;
 
-export const NAMES = ['Sal', 'Gina', 'Marco', 'Tess', 'Rudy', 'Nina', 'Leo', 'Bea'];
-const SHIRTS = ['#b3201c', '#2f5d8a', '#3f7a4a', '#6b4c9a'];
+export const NAMES = ['Sal', 'Gina', 'Marco', 'Tess', 'Rudy', 'Nina', 'Leo', 'Bea', 'Vinny', 'Dot'];
+const SHIRTS = ['#b3201c', '#2f5d8a', '#3f7a4a', '#6b4c9a', '#d6a228', '#1f7a7a', '#e07b39', '#444b55', '#8a2f3c', '#5a6a7a'];
 const WALK_Z = -3.1;
 const GAP_X = -6.6; // walk-through at the left end of the counter, by the dining room
 const SPOTS = {
@@ -39,7 +40,9 @@ const HOME = { register: 'register', dough: 'dough', line: 'make', oven: 'oven',
 const STAGES = {
   dough: { at: 'dough', time: 14, role: 'dough' },
   line: { at: 'make', time: 12, role: 'line' },
-  oven: { at: 'oven', time: 24, role: 'oven' },
+  oven: { at: 'oven', time: 3, role: 'oven' }, // slide it in
+  bake: { at: 'oven', time: 0, role: 'nobody' }, // bakes by itself (the oven has 3 decks)
+  pull: { at: 'oven', time: 1.5, role: 'oven' }, // take it out on time
   cutting: { at: 'cut', time: 9, role: 'cutting' },
   serve: { at: 'box', time: 2.5, role: 'cutting' },
 };
@@ -85,9 +88,9 @@ export class Workers {
     staff.forEach((s, i) => {
       if (!this.list[i]) {
         const group = makeMesh(i);
-        group.position.set(-2 + i * 1.2, 0, WALK_Z);
+        group.position.set(-4.5 + i * 0.9, 0, WALK_Z);
         this.game.scene.add(group);
-        this.list[i] = { name: NAMES[i % NAMES.length], group, job: null, path: [], wait: 0, t: 0 };
+        this.list[i] = { name: NAMES[i % NAMES.length], group, job: null, path: [], wait: 0, t: 0, kind: 'worker', type: workerType(i) };
       }
       const w = this.list[i];
       if (w.role !== s.role) this.drop(w);
@@ -97,7 +100,7 @@ export class Workers {
   }
 
   drop(w) {
-    if (w.job?.order?.pipe) w.job.order.pipe.by = null;
+    if (w.job?.order?.pipe && w.job.kind === 'pipe') w.job.order.pipe.by = null;
     if (w.job?.diner) w.job.diner.claimed = false;
     if (w.job?.food) this.setDown(w.job.food, w);
     if (w.job?.to) w.job.to.reserved = false;
@@ -203,8 +206,10 @@ export class Workers {
 
     // production line: take the next step of an order
     for (const x of o.open) {
-      if (!x.pipe || x.pipe.by) continue;
-      if (this.can(w, STAGES[x.pipe.stage].role)) { x.pipe.by = w.name; return { kind: 'pipe', order: x }; }
+      if (!x.pipe || x.pipe.by || x.pipe.stage === 'bake') continue;
+      const role = STAGES[x.pipe.stage].role;
+      // my job, or nobody here does that job: take it
+      if (this.can(w, role) || !this.list.some((y) => this.can(y, role))) { x.pipe.by = w.name; return { kind: 'pipe', order: x }; }
     }
     // start a new order nobody is working on
     if (this.canHelp(w, 'dough')) {
@@ -246,11 +251,16 @@ export class Workers {
   }
 
   update(dt) {
+    for (const o of this.game.orders.open) {
+      if (o.pipe?.stage === 'bake' && (o.pipe.bakeT -= dt) <= 0) o.pipe.stage = 'pull';
+    }
     for (const w of this.list) {
       w.t += dt;
       const p = w.group.position;
       let walking = false;
       while (w.path.length && w.path[0].distanceTo(p) < 0.05) w.path.shift();
+      // someone is standing on my spot: close enough, work from right next to them
+      if (w.path.length === 1 && (w.blockT || 0) > 0.5 && w.path[0].distanceTo(p) < 0.75) { w.path.shift(); w.blockT = 0; }
       if (w.path.length) {
         const to = w.path[0].clone().sub(p);
         const d = to.length();
@@ -290,7 +300,7 @@ export class Workers {
 
   nextStage(o) {
     const pie = !isSide(o.pizzaId);
-    const order = pie ? ['dough', 'line', 'oven', 'cutting', 'serve'] : ['dough', 'oven', 'cutting', 'serve'];
+    const order = pie ? ['dough', 'line', 'oven', 'bake', 'pull', 'cutting', 'serve'] : ['dough', 'oven', 'bake', 'pull', 'cutting', 'serve'];
     return order[order.indexOf(o.pipe.stage) + 1];
   }
 
@@ -301,19 +311,40 @@ export class Workers {
     if (j.kind === 'handoff') return this.stepHandoff(w);
     if (j.kind === 'pipe') {
       const o = j.order;
+      if (j.carrying) {
+        // carried it over to the next station: leave it there for whoever has that job
+        j.carrying = false;
+        o.pipe.by = null;
+        const to = this.list.find((x) => x !== w && x.role === STAGES[o.pipe.stage].role);
+        if (to) g.talk.exchange(w, 'give', to, 'take');
+        w.job = null;
+        w.group.userData.carry.visible = false;
+        return;
+      }
       if (o.pipe.stage === 'serve') {
         g.serveByWorker(o, w.name);
         this.drop(w);
         return;
       }
+      if (o.pipe.stage === 'pull') g.talk.react(w, 'pull', { chance: 0.6 });
       const next = this.nextStage(o);
       o.pipe.stage = next;
-      // hand off to whoever has that job; if nobody does, keep going
-      const role = STAGES[next].role;
-      if (!this.can(w, role) && this.list.some((x) => x !== w && (x.role === role || x.role === 'any'))) {
+      if (next === 'bake') {
+        // in the oven: it bakes by itself while I go do something else
+        o.pipe.bakeT = isSide(o.pizzaId) ? 16 : pizza(o.pizzaId)?.shape === 'square' ? 30 : 20;
         o.pipe.by = null;
         w.job = null;
         w.group.userData.carry.visible = false;
+        return;
+      }
+      // hand off to whoever has that job: carry it over to their station first
+      const role = STAGES[next].role;
+      if (!this.can(w, role) && this.list.some((x) => x !== w && (x.role === role || x.role === 'any'))) {
+        j.carrying = true;
+        const at = next === 'serve' ? (o.type === 'dine' ? 'pass' : 'box') : STAGES[next].at;
+        this.goTo(w, at);
+        w.wait = 0.6;
+        w.group.userData.carry.visible = true;
         return;
       }
       o.pipe.by = w.name;
@@ -360,7 +391,7 @@ export class Workers {
     const step = j.steps[j.stepIndex];
     if (step === 'dough' || step === 'oven') w.group.userData.carry.visible = true;
     if (j.kind === 'register') g.orders.ringUp(j.order);
-    if (j.kind === 'cup') g.orders.giveCup(j.order, w.name);
+    if (j.kind === 'cup') { g.orders.giveCup(j.order, w.name); if (j.order.customer) g.talk.exchange(w, 'cup', j.order.customer, 'cup', 1.2); }
     if (j.kind === 'slice') {
       const s = g.sliceCase.stock.find((x) => x.pizzaId === j.order.pizzaId && x.slices > 0);
       if (s) g.sliceCase.serve(j.order, s);
@@ -370,6 +401,7 @@ export class Workers {
       const pie = g.oven.decks[j.deck] === j.want ? j.want : null; // you may have pulled it yourself
       j.want.pulling = false;
       if (pie) { g.oven.decks[j.deck] = null; pie.baked = true; j.pie = pie; pie.group.visible = false; }
+      if (pie) g.talk.react(w, 'pull', { cooldown: 2 });
       if (pie) g.hud.toast(`${w.name} pulled ${item(pie.targetPizzaId)?.name ?? 'a pie'} out of the oven (${Math.round(pie.bake * 100)}%).`);
     }
     if (j.kind === 'pull' && step === 'shelf' && j.pie) {
@@ -455,6 +487,7 @@ export class Workers {
     this.carry(w, food);
     w.job = { kind: 'real', food, stage: this.nextReal(food) };
     this.startJob(w);
+    this.game.talk.react(w, 'take', { cooldown: 0 });
     this.game.hud.toast(`${from} handed ${item(food.targetPizzaId)?.name ?? 'it'} to ${w.name} (${roleName(w.role)}).`);
   }
 
@@ -572,7 +605,7 @@ export class Workers {
     const j = w.job;
     if (!j.to) {
       j.waitT += 0.5;
-      if (j.waitT > 8) { w.job = { kind: 'real', food: j.food, stage: j.stage }; this.startReal(w); return; } // they're too busy: do it myself
+      if (j.waitT > 3) { w.job = { kind: 'real', food: j.food, stage: j.stage }; this.startReal(w); return; } // they're too busy: do it myself
       this.startHandoff(w);
       return;
     }
@@ -587,6 +620,7 @@ export class Workers {
     const f = j.food;
     w.job = null;
     to.reserved = false;
+    this.game.talk.react(w, 'give', { to, cooldown: 0 });
     this.receive(to, f, w.name);
   }
 
@@ -604,7 +638,7 @@ export class Workers {
       case 'deliver': return 'bringing food to a table';
       case 'real': return `${{ stretch: 'stretching', oven: 'baking', cutting: 'cutting', serve: 'serving' }[j.stage]} the ${item(j.food.targetPizzaId)?.name ?? 'pie'} you handed over`;
       case 'handoff': return j.to ? `handing it to ${j.to.name}` : 'waiting to hand it off';
-      default: return `${j.order.pipe?.stage ?? ''} · ${item(j.order.pizzaId).name}`;
+      default: return `${j.carrying ? 'carrying to ' + j.order.pipe.stage : j.order.pipe?.stage ?? ''} · ${item(j.order.pizzaId).name}`;
     }
   }
 }
