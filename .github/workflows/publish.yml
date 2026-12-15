@@ -1,5 +1,5 @@
 # Puts the game online (GitHub Pages) every time the game branch is updated, so friends can play
-# from a link: https://alexandermacscott-del.github.io/MO-NELISA-PIZZA-GAME/
+# from a link: https://sirgamalex.github.io/MO-NELISA-PIZZA-GAME/
 name: Publish the game online
 on:
   push:
