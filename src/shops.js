@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { textSignTexture } from './textures.js';
 import { askingPrice, offerAmounts, makeOffer, walkedAway, lastWords } from './haggle.js';
-import { BRANCH_MAX_CREW, BRANCH_WAGE } from './branches.js';
+import { BRANCH_WAGE } from './branches.js';
 import { defaultTables, clampTable } from './tables.js';
 import { money } from './data.js';
 
@@ -43,6 +43,7 @@ export class Shops {
   constructor(game, lots) {
     this.game = game;
     this.lots = lots.filter((l) => PROPERTIES[l.id] || BUSINESSES[l.id]);
+    for (const l of this.lots) l.where = 'home';
     this.buffs = {};
     this.group = new THREE.Group();
     game.scene.add(this.group);
@@ -67,15 +68,25 @@ export class Shops {
     if (this.owns('beige')) lines.push(['Cafe coffee', 50]);
     if (this.owns('blue')) lines.push(['Delivery', 70]);
     if (this.owns('brick')) lines.push(['Catering', 120]);
+    for (const lot of this.lots) { const p = PROPERTIES[lot.id]; if (lot.where !== 'home' && p?.income && this.owns(lot.id)) lines.push([p.becomes, p.income]); }
     return lines;
   }
 
   // a hollow storefront: walls with a glass door and windows, a floor, a light and a sign inside
-  buildShell(lot) {
+  // storefronts in the little town next to a big city (built by cities.js): same rules as Point Lookout's
+  addLots(lots, parent, defs) {
+    Object.assign(PROPERTIES, defs);
+    for (const lot of lots) { this.lots.push(lot); this.buildShell(lot, parent); }
+  }
+
+  here(lot) { return lot.where === (this.game.save?.location || 'home'); }
+
+  buildShell(lot, parent = this.group) {
     const g = new THREE.Group();
-    this.group.add(g);
+    parent.add(g);
     lot.group = g;
-    const cols = this.game.room.colliders;
+    // walls only block you in the place this shop is (Point Lookout or the town by a city)
+    const cols = { push: (c) => this.game.room.colliders.push({ ...c, off: () => !this.here(lot) }) };
     const south = lot.face === 'south';
     const fz = south ? lot.z1 : lot.z0, bz = south ? lot.z0 : lot.z1, s = south ? 1 : -1; // s: outward
     const mx = (lot.x0 + lot.x1) / 2, mz = (lot.z0 + lot.z1) / 2, W = lot.x1 - lot.x0, D = lot.z1 - lot.z0, H = lot.h, T = 0.15;
@@ -219,6 +230,7 @@ export class Shops {
     cam.getWorldDirection(dir);
     let best = null, bestAng = 0.6;
     for (const lot of this.lots) {
+      if (!this.here(lot)) continue;
       const to = lot.signPos.clone().sub(cam.position);
       if (Math.hypot(to.x, to.z) > 3.2) continue;
       const ang = dir.angleTo(to.normalize());
@@ -306,9 +318,9 @@ export class Shops {
 
   // hire this shop's own crew (separate from the pizzeria's)
   crewButtons(id) {
-    const br = this.game.branches, n = br.crew(id);
-    const info = `<p class="crew-line">Crew here: <b>${n}</b> of ${BRANCH_MAX_CREW} ($${BRANCH_WAGE} a day each). ${n ? 'Customers come in and buy stuff all day.' : 'Hire a crew and customers start coming in.'}</p>`;
-    return info + `<button data-crew="1" ${n >= BRANCH_MAX_CREW ? 'disabled' : ''}>Hire a worker</button><button data-crew="-1" ${n ? '' : 'disabled'}>Let one go</button>`;
+    const br = this.game.branches, n = br.crew(id), max = br.maxCrew(id);
+    const info = `<p class="crew-line">Crew here: <b>${n}</b> of ${max} ($${BRANCH_WAGE} a day each). ${n ? 'Customers come in and buy stuff all day.' : 'Hire a crew and customers start coming in.'}</p>`;
+    return info + `<button data-crew="1" ${n >= max ? 'disabled' : ''}>Hire a worker</button><button data-crew="-1" ${n ? '' : 'disabled'}>Let one go</button>`;
   }
 
   ownerLine(key) {

@@ -3,7 +3,7 @@ const SLOT_KEY = (i) => `monelisa-pizza-slot-${i}`;
 const OLD_KEY = 'monelisa-pizza-save-v1';
 export const SLOTS = 3;
 
-export const DEFAULT_SAVE = { version: 2, name: 'Pizza Maker', day: 1, money: 0, bestDay: 0, totalServed: 0, tutorialDone: false, drawings: [], owned: [], cities: [], location: 'home', upgrades: [], offers: {}, haggle: {}, branchStaff: {}, layouts: {}, settings: { sensitivity: 1, volume: 0.25, padSensitivity: 1 } };
+export const DEFAULT_SAVE = { version: 2, name: 'Pizza Maker', day: 1, money: 0, bestDay: 0, totalServed: 0, tutorialDone: false, drawings: [], owned: [], cities: [], location: 'home', upgrades: [], offers: {}, haggle: {}, branchStaff: {}, layouts: {}, cityStaff: {}, settings: { sensitivity: 1, volume: 0.25, padSensitivity: 1 } };
 
 function read(key) {
   try {

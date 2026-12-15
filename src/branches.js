@@ -5,7 +5,6 @@
 import * as THREE from 'three';
 import { PROPERTIES, BUSINESSES } from './shops.js';
 
-export const BRANCH_MAX_CREW = 4;
 export const BRANCH_WAGE = 10; // per worker per day
 // what one customer spends at each place (made-up)
 const SALE = { lavender: 6, beige: 5, blue: 9, white: 12, brick: 15, clambar: 14, pharmacy: 9, library: 2 };
@@ -38,12 +37,17 @@ export class Branches {
 
   get shops() { return this.game.shops; }
   name(id) { return PROPERTIES[id]?.becomes ?? BUSINESSES[id]?.name ?? id; }
+  // bigger shops can have a bigger crew: about one worker per 2.5 m of storefront (3 to 6)
+  maxCrew(id) {
+    const lot = this.shops.lots.find((l) => l.id === id);
+    return lot ? Math.max(3, Math.min(6, Math.round((lot.x1 - lot.x0) / 2.5))) : 4;
+  }
   crew(id) { return this.game.save?.branchStaff?.[id] || 0; }
 
   hire(id, delta) {
     const s = this.game.save;
     if (!this.shops.owns(id)) return;
-    const n = Math.max(0, Math.min(BRANCH_MAX_CREW, this.crew(id) + delta));
+    const n = Math.max(0, Math.min(this.maxCrew(id), this.crew(id) + delta));
     s.branchStaff = { ...(s.branchStaff || {}), [id]: n };
     this.game.persist();
     this.layout();
@@ -78,11 +82,11 @@ export class Branches {
       this.crews[lot.id] = [];
       for (let i = 0; i < n; i++) {
         const m = person(SHIRTS[(i + lot.id.length) % SHIRTS.length], SKIN[(i * 3 + lot.id.length) % SKIN.length], true);
-        const off = busy ? [-1.0, 1.0, -1.6, 1.6][i] : [-0.5, 0.5, -1.3, 1.3][i];
+        const off = (busy ? [-1.0, 1.0, -1.6, 1.6, -2.2, 2.2] : [-0.5, 0.5, -1.3, 1.3, -2.0, 2.0])[i] ?? 0;
         m.position.set(sp.mx + off, 0, sp.staffZ);
         m.rotation.y = sp.south ? 0 : Math.PI;
         m.userData.phase = i * 1.7;
-        this.group.add(m);
+        lot.group.add(m); // shown only where the shop is (Point Lookout or a city's town)
         this.crews[lot.id].push(m);
       }
     }
@@ -109,7 +113,7 @@ export class Branches {
     const mesh = person(CLOTHES[(Math.random() * CLOTHES.length) | 0], SKIN[(Math.random() * SKIN.length) | 0]);
     const start = sp.out.clone().add(new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 4, 0, 0));
     mesh.position.copy(start);
-    this.group.add(mesh);
+    lot.group.add(mesh);
     const at = new THREE.Vector3(sp.mx + (Math.random() - 0.5) * Math.min(2.4, n * 0.9), 0, sp.counterZ);
     this.people.push({ mesh, lot, path: [sp.out.clone(), sp.door.clone(), at], back: [sp.door.clone(), sp.out.clone(), start], wait: 3 + Math.random() * 4 / n, state: 'in' });
   }
@@ -165,7 +169,7 @@ export class Branches {
       const n = this.shops.owns(lot.id) ? this.crew(lot.id) : 0;
       if (!n) continue;
       const c = this.sales[lot.id] || 0;
-      lines.push([`${this.name(lot.id)}: crew of ${n}, ${c} customer${c === 1 ? '' : 's'} (minus ${n * BRANCH_WAGE} wages)`, c * (SALE[lot.id] || 5) - n * BRANCH_WAGE]);
+      lines.push([`${this.name(lot.id)}: crew of ${n}, ${c} customer${c === 1 ? '' : 's'} (minus ${n * BRANCH_WAGE} wages)`, c * (SALE[lot.id] || PROPERTIES[lot.id]?.sale || 5) - n * BRANCH_WAGE]);
     }
     return lines;
   }

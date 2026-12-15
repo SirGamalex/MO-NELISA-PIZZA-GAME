@@ -126,7 +126,7 @@ Prices and perks are my first guesses for balance; tell me if they feel off.
 
 ## Opening in other cities
 
-Press **Grow the business** on the end-of-day screen or in the pause menu. You can open MO'NELISA in New York City ($25,000), Boston, Philadelphia, Chicago, Miami, Washington D.C., Las Vegas or Los Angeles ($37,000). Each location you own earns $260 to $380 at the end of every day (a made-up manager runs it). Pick **Work here next** to spend the next day at one of them. The shop inside is the same, but outside is a city block with towers and yellow cabs, the sign shows the city's name, and 25% more customers come in. On those days a manager runs Point Lookout for $200. Point Lookout is always home.
+Press **Grow the business** on the end-of-day screen or in the pause menu. You can open MO'NELISA in Philadelphia ($15,000), Las Vegas, Chicago, Boston, Washington D.C., Miami, Los Angeles or New York City ($37,000). Prices follow how expensive each city really is to rent in, inside Gama's $37,000 max. A made-up manager runs each one. Each location also has its own crew, hired on the same screen (+1, +5, Max): the cap goes with the city's size, from 30 up to 50 in New York. The manager alone earns half the city's figure; a full crew triples that, minus $10 a day per worker. Pick **Work here next** to spend the next day at one of them. The shop inside is the same, but outside is a city block with towers and yellow cabs, the sign shows the city's name, and 25% more customers come in. On those days a manager runs Point Lookout for $200. Point Lookout is always home.
 
 Prices follow Gama's ranges (2026-12-15): local shops and businesses $1,000 to $5,000, cities $25,000 to $37,000. Daily incomes are my guesses, set so a buy pays for itself in about a month.
 
@@ -159,4 +159,12 @@ Gama (2026-12-15): you can do the waiter's job too. Look at a diner waiting by t
 ## Rearranging tables in your other shops
 
 Gama (2026-12-15): at the end of every day, press **Rearrange tables** on the end-of-day screen. Pick one of the shops you own in Point Lookout and drag its tables around a top-down plan (front door at the bottom, counter at the top). You can add up to 6 tables, remove them, or reset. About half of that shop's customers sit at a free table for a bit before leaving. The pizzeria's own dining room stays a copy of the real one and can't be rearranged.
+
+## Little towns next to the big cities
+
+Gama (2026-12-15): when you work a day in a city, cross the avenue in front of the shop to a little town nearby (NYC: Hoboken, Boston: Brookline, Philadelphia: Collingswood, Chicago: Evanston, Miami: Coral Gables, D.C.: Alexandria, Las Vegas: Henderson, Los Angeles: Santa Monica). Each has three empty storefronts to buy, like Point Lookout's: Gelato ($1,500, $50 a day), Cafe ($2,500, $70) and Catering ($4,000, $110). You can haggle, hire each one a crew, and rearrange its tables. Shop crews everywhere are sized by the storefront (3 to 6).
+
+## Multiplayer limits (planned)
+
+Gama (2026-12-15): up to 10 players plus 10 hired workers in one multiplayer shop. A solo city restaurant can still have up to 50 workers (they run it off-screen).
 

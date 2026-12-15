@@ -284,8 +284,16 @@ const day = await page.evaluate(`(async () => { ${helpers}
   // merch upgrade
   g.cities.show(null); g.cities.buyUpgrade('merch'); g.cities.close();
   if (!g.room.props.merchRack.visible) throw new Error('merch rack missing');
-  g.save.money = 30000;
-  g.cities.show(null); g.cities.open('nyc'); g.cities.workAt('nyc'); g.cities.close(); g.cities.startDay();
+  g.save.money = 45000;
+  g.cities.show(null); g.cities.open('nyc'); g.cities.hireCity('nyc', 999); g.cities.workAt('nyc'); g.cities.close(); g.cities.startDay();
+  if (g.cities.crew('nyc') !== 50) throw new Error('NYC crew max should be 50');
+  // the little town across the avenue: walk up to a storefront and buy it
+  const hob = g.shops.lots.find((l) => l.id === 'nyc-gelato');
+  g.camera.position.set(hob.signPos.x, 1.65, hob.signPos.z - 2.2); g.camera.lookAt(hob.signPos);
+  const hobSeen = g.shops.find();
+  g.save.money = 5000; g.shops.open(hobSeen); g.shops.buy();
+  log.push('NYC crew ' + g.cities.crew('nyc') + ', Hoboken shop seen ' + (hobSeen && hobSeen.id) + ', owned ' + g.shops.owns('nyc-gelato') + ', town visible ' + g.cities.townGroups.nyc.visible);
+  if (!hobSeen || hobSeen.id !== 'nyc-gelato' || !g.shops.owns('nyc-gelato') || !g.cities.townGroups.nyc.visible) throw new Error('could not buy a shop in the little town by NYC');
   log.push('city: ' + g.save.location + ', city visible ' + g.cities.group.visible + ', town hidden ' + !g.townGroup.visible + ', income ' + JSON.stringify(g.cities.dailyIncome()));
   if (g.save.location !== 'nyc' || !g.cities.group.visible || g.townGroup.visible) throw new Error('city location did not switch');
   g.cities.workAt('home'); g.cities.startDay();

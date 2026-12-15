@@ -9,15 +9,25 @@ import { money } from './data.js';
 import { textSignTexture } from './textures.js';
 import { ROOM, DINING, PATIO } from './room.js';
 
+// Prices follow how expensive each city really is to rent a shop in (New York most, Philadelphia least),
+// inside Gama's $37,000 max. crew = the most workers that location can have (bigger city, bigger restaurant).
+// town = a little town nearby with storefronts you can buy, like Point Lookout.
 export const CITIES = [
-  { id: 'nyc', name: 'New York City', price: 25000, income: 260 },
-  { id: 'boston', name: 'Boston', price: 26500, income: 275 },
-  { id: 'philly', name: 'Philadelphia', price: 28000, income: 290 },
-  { id: 'chicago', name: 'Chicago', price: 30000, income: 310 },
-  { id: 'miami', name: 'Miami', price: 32000, income: 330 },
-  { id: 'dc', name: 'Washington, D.C.', price: 34000, income: 350 },
-  { id: 'vegas', name: 'Las Vegas', price: 35500, income: 365 },
-  { id: 'la', name: 'Los Angeles', price: 37000, income: 380 },
+  { id: 'philly', name: 'Philadelphia', price: 15000, income: 210, crew: 30, town: 'Collingswood' },
+  { id: 'vegas', name: 'Las Vegas', price: 18000, income: 240, crew: 30, town: 'Henderson' },
+  { id: 'chicago', name: 'Chicago', price: 22000, income: 280, crew: 40, town: 'Evanston' },
+  { id: 'boston', name: 'Boston', price: 25000, income: 300, crew: 30, town: 'Brookline' },
+  { id: 'dc', name: 'Washington, D.C.', price: 26000, income: 300, crew: 30, town: 'Alexandria' },
+  { id: 'miami', name: 'Miami', price: 30000, income: 340, crew: 35, town: 'Coral Gables' },
+  { id: 'la', name: 'Los Angeles', price: 33000, income: 370, crew: 45, town: 'Santa Monica' },
+  { id: 'nyc', name: 'New York City', price: 37000, income: 420, crew: 50, town: 'Hoboken' },
+];
+export const CITY_WAGE = 10; // per worker per day
+// the storefronts in each city's little town (made-up shops; you buy them like the ones in Point Lookout)
+const TOWN_SHOPS = [
+  { key: 'gelato', price: 1500, income: 50, sale: 6, color: '#d6c3dd', becomes: 'Gelato' },
+  { key: 'cafe', price: 2500, income: 70, sale: 5, color: '#e6dcb8', becomes: 'Cafe' },
+  { key: 'catering', price: 4000, income: 110, sale: 15, color: '#9a4a36', becomes: 'Catering' },
 ];
 const HOME_MANAGER = 200;
 export const UPGRADES = [
@@ -34,23 +44,76 @@ export class Cities {
     game.scene.add(this.group);
     this.buildCity();
     // invisible fence that keeps you on your own block while you're in a city
+    const Z = ROOM.maxZ, W = -18.5, E = 20.5;
     const fence = [
-      { x0: ROOM.minX - 0.8, x1: ROOM.minX - 0.5, z0: ROOM.maxZ, z1: ROOM.maxZ + 6 },
-      { x0: PATIO.x1 + 0.4, x1: PATIO.x1 + 0.7, z0: ROOM.minZ, z1: ROOM.maxZ + 6 },
-      { x0: ROOM.minX - 0.8, x1: PATIO.x1 + 0.7, z0: ROOM.maxZ + 5.2, z1: ROOM.maxZ + 5.5 },
+      { x0: ROOM.minX - 0.8, x1: ROOM.minX - 0.5, z0: Z, z1: Z + 5.5 },
+      { x0: PATIO.x1 + 0.4, x1: PATIO.x1 + 0.7, z0: ROOM.minZ, z1: Z + 5.5 },
+      // across the avenue: the little town nearby
+      { x0: W - 0.3, x1: ROOM.minX - 0.5, z0: Z + 5.2, z1: Z + 5.5 },
+      { x0: PATIO.x1 + 0.4, x1: E + 0.3, z0: Z + 5.2, z1: Z + 5.5 },
+      { x0: W - 0.3, x1: W, z0: Z + 5.2, z1: Z + 33 },
+      { x0: E, x1: E + 0.3, z0: Z + 5.2, z1: Z + 33 },
+      { x0: W - 0.3, x1: E + 0.3, z0: Z + 32.5, z1: Z + 33 },
     ];
     for (const f of fence) game.room.colliders.push({ ...f, off: () => !this.away });
     this.panel = this.makePanel();
+    this.buildTowns();
+  }
+
+  // each city's little town: a sidewalk across the avenue with three storefronts you can buy
+  buildTowns() {
+    this.townGroups = {};
+    const Z = ROOM.maxZ, defs = {}, lots = [];
+    for (const c of CITIES) {
+      const tg = new THREE.Group();
+      tg.visible = false;
+      this.group.add(tg);
+      this.townGroups[c.id] = tg;
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(40, 3), new THREE.MeshStandardMaterial({ color: '#c9c3b8', roughness: 0.9 }));
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(1, -0.005, Z + 21);
+      tg.add(walk);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.8), new THREE.MeshBasicMaterial({ map: textSignTexture(c.town, 'a little town nearby', '#1f4e79', '#ffffff') }));
+      sign.position.set(1, 3.6, Z + 20.6);
+      tg.add(sign);
+      for (const pole of [-1, 3]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4, 6), new THREE.MeshStandardMaterial({ color: '#333' }));
+        p.position.set(pole, 2, Z + 20.6);
+        tg.add(p);
+      }
+      TOWN_SHOPS.forEach((t, i) => {
+        const id = `${c.id}-${t.key}`;
+        const x0 = -16 + i * 12;
+        lots.push({ id, x0, x1: x0 + 10, z0: Z + 22.5, z1: Z + 31, h: 3.6, color: t.color, face: 'north', where: c.id, parent: tg });
+        defs[id] = { name: `Empty shop in ${c.town}`, price: t.price, becomes: `MO'NELISA ${t.becomes} (${c.town})`, perk: `Earns ${money(t.income)} a day. Hire a crew and customers come in too.`, income: t.income, sale: t.sale };
+      });
+    }
+    for (const lot of lots) this.game.shops.addLots([lot], lot.parent, defs);
   }
 
   get location() { return this.game.save?.location || 'home'; }
   get away() { return this.location !== 'home'; }
   owns(id) { return (this.game.save?.cities || []).includes(id); }
+  crew(id) { return this.game.save?.cityStaff?.[id] || 0; }
+  hireCity(id, delta) {
+    const c = city(id), s = this.game.save;
+    if (!c || !this.owns(id)) return;
+    const n = Math.max(0, Math.min(c.crew, this.crew(id) + delta));
+    s.cityStaff = { ...(s.cityStaff || {}), [id]: n };
+    this.game.persist();
+    this.render();
+  }
   get customerBoost() { return this.away ? 1.25 : 1; }
 
   dailyIncome() {
     const lines = [];
-    for (const id of this.game.save?.cities || []) if (id !== this.location) lines.push([`${city(id).name} location`, city(id).income]);
+    for (const id of this.game.save?.cities || []) {
+      if (id === this.location) continue;
+      const c = city(id), n = this.crew(id);
+      // the manager alone earns half; a full crew triples that, minus their wages
+      const earn = Math.round(c.income * (0.5 + 1.5 * n / c.crew)) - n * CITY_WAGE;
+      lines.push([`${c.name} location${n ? ` (crew of ${n})` : ''}`, earn]);
+    }
     if (this.away) lines.push(["Point Lookout (manager ran it)", HOME_MANAGER]);
     return lines;
   }
@@ -81,7 +144,7 @@ export class Cities {
     const towers = [];
     const rnd = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
     const add = (x, z, w, d) => towers.push({ x, z, w, d, h: 12 + rnd() * 55 });
-    for (let x = -90; x < 90; x += 14) { add(x, ROOM.maxZ + 30, 12, 12); add(x, ROOM.maxZ + 46, 12, 12); }
+    for (let x = -90; x < 90; x += 14) { if (x < -26 || x > 28) add(x, ROOM.maxZ + 30, 12, 12); add(x, ROOM.maxZ + 46, 12, 12); }
     for (let x = -90; x < 90; x += 14) for (const z of [-30, -46, -62]) add(x, z, 12, 12);
     for (let x = ROOM.minX - 13; x > -90; x -= 13) add(x, ROOM.maxZ - 7, 12, 14);
     for (let x = DINING.x1 + 9; x < 90; x += 13) add(x, ROOM.maxZ - 7, 12, 14);
@@ -135,6 +198,7 @@ export class Cities {
     this.group.visible = !!c;
     this.town.visible = !c;
     this.game.shops.group.visible = !c;
+    for (const [id, tg] of Object.entries(this.townGroups || {})) tg.visible = id === this.location;
     if (c) {
       this.nameSign.material.map?.dispose();
       this.nameSign.material.map = textSignTexture(c.name, null, '#151515', '#ffffff');
@@ -154,6 +218,7 @@ export class Cities {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.open) this.open(b.dataset.open);
+      if (b.dataset.hire) this.hireCity(b.dataset.hire, +b.dataset.n);
       if (b.dataset.offer) this.offer(b.dataset.city, +b.dataset.offer);
       if (b.dataset.work) this.workAt(b.dataset.work);
       if (b.dataset.upgrade) this.buyUpgrade(b.dataset.upgrade);
@@ -172,7 +237,7 @@ export class Cities {
     el.querySelector('.cities-list').innerHTML = ['<h3>Upgrades</h3>', ...ups, '<h3>Locations</h3>',
       row('home', 'Point Lookout, NY (home)', 'The original MO\'NELISA on Lido Blvd.', work('home')),
       ...CITIES.map((c) => (this.owns(c.id)
-        ? row(c.id, c.name, `Yours. Earns ${money(c.income)} a day. Work days here bring 25% more customers.`, work(c.id))
+        ? row(c.id, c.name, `Yours. Crew <b>${this.crew(c.id)}</b> of ${c.crew} ($${CITY_WAGE}/day each): more crew, more money. Work days here bring 25% more customers. Little town nearby: ${c.town}.`, `${work(c.id)}<div class="crew-btns"><button data-hire="${c.id}" data-n="-5">−5</button><button data-hire="${c.id}" data-n="-1">−1</button><button data-hire="${c.id}" data-n="1">+1</button><button data-hire="${c.id}" data-n="5">+5</button><button data-hire="${c.id}" data-n="999">Max</button></div>`)
         : this.cityRow(row, c))),
     ].join('');
   }
@@ -205,7 +270,7 @@ export class Cities {
     const s = this.game.save, key = 'city-' + c.id;
     const ask = askingPrice(s, key, c.price);
     const said = lastWords(s, key);
-    const info = `Asking ${money(ask)}${ask < c.price ? ` (was ${money(c.price)})` : ''}. Earns ${money(c.income)} a day.${said ? `<br><i class="owner-says">${said}</i>` : ''}`;
+    const info = `Asking ${money(ask)}${ask < c.price ? ` (was ${money(c.price)})` : ''}. Earns about ${money(c.income)} a day with a crew of up to ${c.crew}.${said ? `<br><i class="owner-says">${said}</i>` : ''}`;
     const offers = walkedAway(s, key) ? '<button disabled>Landlord walked away: tomorrow</button>'
       : offerAmounts(s, key, c.price).slice(-2).map((a) => `<button data-city="${c.id}" data-offer="${a}" ${s.money < a ? 'disabled' : ''}>Offer ${money(a)}</button>`).join(' ');
     return row(c.id, c.name, info, `${offers} <button data-open="${c.id}" ${s.money < ask ? 'disabled' : ''}>Open (${money(ask)})</button>`);
