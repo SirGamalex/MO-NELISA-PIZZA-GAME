@@ -4,6 +4,8 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 
 const EYE = 1.65;
 const RADIUS = 0.28;
+const JUMP_SPEED = 4.2; // about 0.9 m high
+const GRAVITY = 9.8;
 export const BODY_RADIUS = 0.24; // people (customers, workers) are solid too
 
 export class Player {
@@ -19,7 +21,12 @@ export class Player {
     this.padSpeed = 1;
     this.bodies = () => []; // positions of people you can't walk through
     this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
-    addEventListener('keydown', (e) => this.keys.add(e.code));
+    this.vy = 0; // jumping: vertical speed, and how high the feet are off the floor
+    this.lift = 0;
+    addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (e.code === 'Space' && !e.repeat && this.locked) { e.preventDefault(); this.jump(); }
+    });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
   }
@@ -39,6 +46,17 @@ export class Player {
 
   unlock() {
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  // Space (Y on a controller) hops you up; gravity brings you back down
+  jump() {
+    if (!this.enabled || this.lift > 0.001 || this.vy > 0) return false;
+    this.vy = JUMP_SPEED;
+    return true;
+  }
+
+  get airborne() {
+    return this.lift > 0.001 || this.vy > 0;
   }
 
   setSensitivity(s) {
@@ -71,7 +89,17 @@ export class Player {
     want.multiplyScalar(speed);
     this.velocity.lerp(want, Math.min(1, dt * 12));
     this.move(this.velocity.x * dt, this.velocity.z * dt);
-    this.camera.position.y = EYE;
+    if (usePad && pad.pressed(3)) this.jump();
+    this.fall(dt);
+  }
+
+  fall(dt) {
+    if (this.vy !== 0 || this.lift > 0) {
+      this.vy -= GRAVITY * dt;
+      this.lift += this.vy * dt;
+      if (this.lift <= 0) { this.lift = 0; this.vy = 0; }
+    }
+    this.camera.position.y = EYE + this.lift;
   }
 
   move(dx, dz) {

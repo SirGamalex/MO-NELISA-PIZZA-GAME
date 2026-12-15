@@ -5,7 +5,7 @@ import { Pie, makeReadyPie } from './pie.js';
 import { KnotTray, evaluateKnots } from './knots.js';
 import { ingredient, pizza, item, isSide, side, makeLineIngredients, finishIngredients, money, orderPrice } from './data.js';
 import { evaluate } from './scoring.js';
-import { COUNTER, BACK, SPOT, AISLE_X, KITCHEN_Z } from './room.js';
+import { COUNTER, BACK, SPOT, AISLE_X, KITCHEN_Z, SLICE_CASE_MAX } from './room.js';
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // views: kitchen stations are looked at from the kitchen lane, the pizza counter from behind it,
@@ -630,7 +630,7 @@ class SliceCase extends Station {
   stockStart(ids) {
     for (const id of ids) {
       const pz = pizza(id);
-      if (!pz || this.stock.length >= 3) continue;
+      if (!pz || this.stock.length >= SLICE_CASE_MAX) continue;
       const pie = makeReadyPie(pz);
       this.stock.push({ pizzaId: id, slices: pie.slices(), quality: 1, stars: 3, pie });
       this.game.scene.add(pie.group);
@@ -645,8 +645,8 @@ class SliceCase extends Station {
       const pz = pizza(g.held.targetPizzaId);
       const ok = g.held.kind === 'pie' && g.held.baked && pz && pz.price.slice != null && g.held.slices() > 0;
       t.push({
-        label: ok ? `Load ${pz.name} (${g.held.slices()} slices)` : g.held.kind === 'knots' ? 'Knots do not go in the case' : !g.held.baked ? 'Bake it first' : !pz || pz.price.slice == null ? 'Not sold by the slice' : 'Cut it first',
-        key: true, disabled: !ok || this.stock.length >= 3, color: '#e6b422', group: 'Load', onClick: () => this.load(),
+        label: ok && this.stock.length >= SLICE_CASE_MAX ? `The case is full (${SLICE_CASE_MAX} pies)` : ok ? `Load ${pz.name} (${g.held.slices()} slices)` : g.held.kind === 'knots' ? 'Knots do not go in the case' : !g.held.baked ? 'Bake it first' : !pz || pz.price.slice == null ? 'Not sold by the slice' : 'Cut it first',
+        key: true, disabled: !ok || this.stock.length >= SLICE_CASE_MAX, color: '#e6b422', group: 'Load', onClick: () => this.load(),
       });
     }
     for (const o of g.orders.open.filter((x) => x.type === 'slice')) {
@@ -672,7 +672,7 @@ class SliceCase extends Station {
     g.refreshStationUI();
   }
   layout() {
-    this.stock.forEach((s, i) => s.pie.group.position.set(S.slice.x - 0.4 + i * 0.4, COUNTER.top + 0.05, S.slice.z));
+    this.stock.forEach((s, i) => s.pie.group.position.set(S.slice.x - 0.4 + (i % 3) * 0.4, COUNTER.top + 0.05 + Math.floor(i / 3) * 0.09, S.slice.z));
   }
   serve(o, s) {
     const g = this.game;

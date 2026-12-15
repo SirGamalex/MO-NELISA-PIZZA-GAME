@@ -49,6 +49,9 @@ export class Multiplayer {
   get guest() { return this.mode === 'guest'; }
   get host() { return this.mode === 'host'; }
   get count() { return this.remotes.size + 1; }
+
+  // where your friends are standing (cars stop for them too)
+  avatarPositions() { return [...this.remotes.values()].map((r) => r.mesh.position); }
   get myName() { return this.game.save?.name || 'Player'; }
 
   // ---------- hosting ----------

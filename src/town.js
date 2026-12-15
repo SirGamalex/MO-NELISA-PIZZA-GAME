@@ -40,27 +40,49 @@ function plane(w, d, mat, x, y, z, parent) {
   return m;
 }
 
-// a street name sign on a post
-function streetSign(text, x, z, parent) {
+// street sign blades: one texture per name, readable from both sides (two planes back to back, so the
+// back never shows mirrored text)
+const signTex = new Map();
+function bladeTexture(text) {
+  if (signTex.has(text)) return signTex.get(text);
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
+  c.width = 512; c.height = 112;
   const g = c.getContext('2d');
-  g.fillStyle = '#1f6b3a'; g.fillRect(0, 0, 256, 64);
-  g.fillStyle = '#fff'; g.font = 'bold 30px system-ui, sans-serif'; g.textAlign = 'center';
-  g.fillText(text, 128, 43);
+  g.fillStyle = '#1f6b3a'; g.fillRect(0, 0, 512, 112);
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 496, 96);
+  g.fillStyle = '#fff'; g.font = 'bold 58px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 256, 58, 470);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), std('#7a7a7a'));
-  post.position.set(x, 1.3, z);
-  parent.add(post);
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-  s.position.set(x, 2.5, z);
-  parent.add(s);
-  const s2 = s.clone();
-  s2.rotation.y = Math.PI / 2;
-  s2.position.y = 2.2;
-  parent.add(s2);
+  tex.anisotropy = 4;
+  signTex.set(text, tex);
+  return tex;
 }
+const postMat = new THREE.MeshStandardMaterial({ color: '#7a7a7a', roughness: 0.6, metalness: 0.4 });
+function blade(text, x, y, z, alongX, parent) {
+  const mat = new THREE.MeshBasicMaterial({ map: bladeTexture(text) });
+  for (const flip of [0, Math.PI]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.27), mat);
+    p.position.set(x, y, z);
+    p.rotation.y = (alongX ? 0 : Math.PI / 2) + flip;
+    parent.add(p);
+  }
+}
+// a corner street sign, like the real ones: one post, two blades crossed at right angles, each blade
+// lined up with (and naming) its own street. ewName = the street running east-west, nsName = north-south.
+function cornerSign(ewName, nsName, x, z, parent) {
+  // the post stops under the blades (so it doesn't cut through the names); a thin pin holds them on top
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 8), postMat);
+  post.position.set(x, 1.15, z);
+  parent.add(post);
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.56, 6), postMat);
+  pin.position.set(x, 2.58, z);
+  parent.add(pin);
+  blade(ewName, x, 2.72, z, true, parent);
+  blade(nsName, x, 2.44, z, false, parent);
+}
+
+const m0 = new THREE.Matrix4();
 
 export function buildTown(scene, colliders, shop) {
   const town = new THREE.Group();
@@ -74,6 +96,8 @@ export function buildTown(scene, colliders, shop) {
   // Lido Blvd with sidewalks on both sides
   const lidoX0 = TOWN.west - 8, lidoX1 = TOWN.east + 8, lidoLen = lidoX1 - lidoX0, lidoMid = (lidoX0 + lidoX1) / 2;
   plane(lidoLen, LIDO_W, asphalt, lidoMid, -0.04, TOWN.lidoZ, town);
+  // Lido Blvd keeps going past the edges of town (so the traffic has somewhere to come from)
+  for (const [x0, x1] of [[-260, lidoX0], [lidoX1, 260]]) plane(x1 - x0, LIDO_W, asphalt, (x0 + x1) / 2, -0.04, TOWN.lidoZ, town);
   // double yellow centre line
   for (const dz of [-0.12, 0.12]) plane(lidoLen, 0.1, line, lidoMid, -0.03, TOWN.lidoZ + dz, town);
   box3(lidoLen, 0.15, 0.25, std('#d8d2c6'), lidoMid, 0.02, TOWN.lidoZ - LIDO_W / 2, town); // curbs
@@ -89,18 +113,53 @@ export function buildTown(scene, colliders, shop) {
     plane(b - a, 4, walk, (a + b) / 2, -0.005, TOWN.lidoZ + LIDO_W / 2 + 2, town);
   }
 
-  // cross streets
-  const southTop = TOWN.lidoZ + LIDO_W / 2;
+  // cross streets (they run on past Beach St and Bayside Dr out of sight, for the traffic)
+  const southTop = TOWN.lidoZ + LIDO_W / 2, northBot = TOWN.lidoZ - LIDO_W / 2;
   for (const s of SOUTH_STREETS) {
-    const z0 = s.north ? TOWN.north - ROAD_W / 2 : southTop, z1 = TOWN.south + ROAD_W / 2;
+    const z0 = s.north ? TOWN.north - 70 : southTop, z1 = TOWN.south + 70;
     plane(ROAD_W, z1 - z0, asphalt, s.x, -0.035, (z0 + z1) / 2, town);
-    streetSign(s.name, s.x + ROAD_W / 2 + 0.6, southTop + 2.5, town);
   }
-  for (const [name, z] of [['Beach St', TOWN.south], ['Bayside Dr', TOWN.north]]) {
+  for (const z of [TOWN.south, TOWN.north]) {
     plane(TOWN.east - TOWN.west + ROAD_W, ROAD_W, asphalt, (TOWN.east + TOWN.west) / 2, -0.035, z, town);
-    streetSign(name, TOWN.west + ROAD_W, z - ROAD_W / 2 - 0.8, town);
   }
-  streetSign('Lido Blvd', 10.6, shop.frontZ + 4.2, town);
+
+  // corner street signs at every crossing (on the corner nearest the shop side, like Street View)
+  for (const s of SOUTH_STREETS) {
+    const ex = s.x + ROAD_W / 2 + 0.5;
+    const wx = s.x === TOWN.west ? ex : s.x - ROAD_W / 2 - 0.5; // Parkside Dr is the edge of town: use its east corner
+    if (s.north) cornerSign('Lido Blvd', s.name, wx, northBot - 0.5, town); // north-west corner (Bellmore: right by the shop)
+    else cornerSign('Lido Blvd', s.name, ex, southTop + 0.5, town); // south-east corner (the street ends at Lido)
+    cornerSign('Beach St', s.name, ex, TOWN.south - ROAD_W / 2 - 0.5, town);
+    if (s.north) cornerSign('Bayside Dr', s.name, ex, TOWN.north + ROAD_W / 2 + 0.5, town);
+  }
+
+  // crosswalks: white "ladder" stripes across Lido Blvd at every cross street, and across the mouth
+  // of each cross street along the Lido Blvd sidewalks. (Exactly which corners have them is a guess.)
+  const bars = [];
+  const ladder = (cx, cz, len, wide, alongX) => {
+    // len = how far you walk to cross, wide = width of the crosswalk; bars run with the traffic
+    for (let t = -len / 2 + 0.35; t <= len / 2 - 0.3; t += 0.9) {
+      bars.push(alongX ? { x: cx + t, z: cz, w: 0.45, d: wide } : { x: cx, z: cz + t, w: wide, d: 0.45 });
+    }
+  };
+  const sidewalkMid = (shop.frontZ + northBot) / 2, sidewalkW = northBot - shop.frontZ;
+  for (const s of SOUTH_STREETS) {
+    const side = s.x === TOWN.west ? 1 : -1; // west side of the crossing (east side at the edge of town)
+    ladder(s.x + side * (ROAD_W / 2 + 1.6), TOWN.lidoZ, LIDO_W, 2.6, false); // across Lido
+    ladder(s.x, southTop + 2, ROAD_W, 3, true); // across the cross street, south sidewalk
+    if (s.north) ladder(s.x, sidewalkMid, ROAD_W, Math.min(3, sidewalkW - 0.4), true); // and the north sidewalk
+  }
+  const barMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), std('#f4f4f0'), bars.length);
+  bars.forEach((b, k) => {
+    m0.makeScale(b.w, 1, b.d).setPosition(b.x, -0.02, b.z);
+    barMesh.setMatrixAt(k, m0);
+  });
+  town.add(barMesh);
+  // white stop lines on the cross streets where they meet Lido Blvd
+  for (const s of SOUTH_STREETS) {
+    plane(ROAD_W / 2, 0.4, std('#f4f4f0'), s.x + ROAD_W / 4, -0.02, southTop + 4.4, town);
+    if (s.north) plane(ROAD_W / 2, 0.4, std('#f4f4f0'), s.x - ROAD_W / 4, -0.02, shop.frontZ - 0.4, town);
+  }
 
   // buildings: instanced boxes (bodies) + pyramid roofs, each with a collider
   const bodies = [], roofs = [], lots = [];
@@ -181,8 +240,9 @@ export function buildTown(scene, colliders, shop) {
   }
 
   const box = new THREE.BoxGeometry(1, 1, 1);
+  const m = m0;
   const bodyMesh = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.9 }), bodies.length);
-  const m = new THREE.Matrix4(), col = new THREE.Color();
+  const col = new THREE.Color();
   bodies.forEach((b, k) => {
     m.makeScale(b.w, b.h, b.d).setPosition(b.x, b.h / 2, b.z);
     bodyMesh.setMatrixAt(k, m);
@@ -244,5 +304,5 @@ export function buildTown(scene, colliders, shop) {
   colliders.push({ x0: TOWN.west - 50, x1: TOWN.east + 50, z0: TOWN.south + pad, z1: TOWN.south + pad + 5 });
 
   scene.fog = new THREE.Fog('#9fd0f2', 60, 230);
-  return { town, lots };
+  return { town, lots, roads: { north: TOWN.north, south: TOWN.south, lidoZ: TOWN.lidoZ, lidoW: LIDO_W, roadW: ROAD_W, streets: SOUTH_STREETS, southTop, northBot, frontZ: shop.frontZ } };
 }

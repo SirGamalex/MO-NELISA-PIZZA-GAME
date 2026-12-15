@@ -28,6 +28,8 @@ export const PATIO = { x0: -5.0, x1: 10.0, z1: 2.6 + 2.5, eastZ0: -1.0 };
 export const OUTDOOR_TABLES = [[-4.2, 3.9], [-2.2, 3.9], [-0.2, 3.9], [3.4, 3.9], [5.4, 3.9], [7.4, 3.9], [9.3, 0.6]];
 // station spots (centres on the counters), shared by the stations, the workers and the customers
 const BZ = (BACK.z0 + BACK.z1) / 2, BAR_X = (BAR.x0 + BAR.x1) / 2, PC_Z = (PIZZA_COUNTER.z0 + PIZZA_COUNTER.z1) / 2;
+// the slice case holds up to 14 pies (Gama): 3 across, stacked on racks up to 5 high
+export const SLICE_CASE_MAX = 14;
 export const SPOT = {
   dough: { x: -4.45, z: BZ }, oven: { x: -2.2, z: BZ }, shelf: { x: -0.45, z: BZ }, make: { x: 1.2, z: BZ },
   finish: { x: -2.9, z: PC_Z }, cut: { x: -1.75, z: PC_Z }, slice: { x: -0.25, z: PC_Z },
@@ -255,13 +257,7 @@ export function buildRoom(scene) {
   const backLen = PATIO.x1 - (DINING.x1 + 0.15);
   box(backLen, 0.9, 0.06, fence, DINING.x1 + 0.15 + backLen / 2, 0.45, PATIO.eastZ0 - ROOM.maxZ, outside);
   colliders.push({ x0: DINING.x1 + 0.15, x1: PATIO.x1, z0: PATIO.eastZ0 - 0.05, z1: PATIO.eastZ0 + 0.05 });
-  // green wooden chairs on the sidewalk by the west corner
-  const adir = std({ color: '#2f5a3a' });
-  for (const x of [PATIO.x0 + 0.6, PATIO.x0 + 1.5]) {
-    box(0.6, 0.1, 0.6, adir, x, 0.4, PZ + 0.7, outside);
-    box(0.6, 0.7, 0.08, adir, x, 0.75, PZ + 0.98, outside);
-    colliders.push({ x0: x - 0.32, x1: x + 0.32, z0: PATIO.z1 + 0.35, z1: PATIO.z1 + 1.05 });
-  }
+  // (the green chairs that used to sit on the sidewalk here were removed: they blocked the walkway)
   // vent stack on the roof
   box(0.5, 1.0, 0.5, std({ color: '#7a3a2a' }), -2, H + 1.3, ROOM.minZ + 2 - ROOM.maxZ, outside);
   // outdoor seating: tall bistro tables with red chairs
@@ -384,6 +380,8 @@ export function buildRoom(scene) {
   box(1.3, 0.48, 0.01, glassCase, 0, 0.26, -0.31, sc);
   box(0.01, 0.48, 0.62, glassCase, -0.65, 0.26, 0, sc);
   box(0.01, 0.48, 0.62, glassCase, 0.65, 0.26, 0, sc);
+  // wire racks inside, so pies can stack up to 5 high (it holds 14)
+  for (let k = 1; k <= 4; k++) box(1.26, 0.006, 0.58, glassCase, 0, 0.035 + k * 0.09, 0, sc);
   const caseLight = new THREE.PointLight('#fff1d0', 0.6, 1.5);
   caseLight.position.set(0, 0.45, 0);
   sc.add(caseLight);

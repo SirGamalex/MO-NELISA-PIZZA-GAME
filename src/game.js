@@ -12,6 +12,7 @@ import { Multiplayer } from './multiplayer.js';
 import { Shops } from './shops.js';
 import { Cities } from './cities.js';
 import { buildTown } from './town.js';
+import { Traffic } from './traffic.js';
 import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
@@ -42,9 +43,11 @@ export class Game {
     this.audio = new Sfx();
     this.pad = new Pad();
     this.room = buildRoom(this.scene);
-    const { lots, town } = buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
+    const { lots, town, roads } = buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
     this.lots = lots;
     this.townGroup = town;
+    this.traffic = new Traffic(town, roads, this.room.colliders);
+    this.traffic.blockers = () => [this.camera.position, ...(this.mp?.avatarPositions?.() || [])];
     this.player = new Player(this.camera, this.canvas, this.room.colliders);
     this.customers = new Customers(this.scene, this.room.props.fountainSpot);
     this.orders = new Orders(this);
@@ -762,6 +765,7 @@ export class Game {
     // in multiplayer the shop keeps going while you're in the pause menu (your friends are still working)
     const running = this.mode === 'station' || this.mode === 'tween' || (this.mode === 'walk' && (!this.paused || !!this.mp?.mode));
     this.mp?.update(dt);
+    this.traffic.update(dt);
 
     if (this.tween) {
       const tw = this.tween;

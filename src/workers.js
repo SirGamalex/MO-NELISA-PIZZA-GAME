@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { pizza, item, isSide } from './data.js';
 import { makeReadyPie, autoCut, missingToppings, addToppings } from './pie.js';
 import { HOST_SPOT, MENU_STAND, WAITER_IDLE, DINING_ENTRY, DINING_EXIT, stepNpc, routeTo, routeBack } from './customers.js';
-import { SPOT, AISLE_X, KITCHEN_Z, BAR, PIZZA_COUNTER } from './room.js';
+import { SPOT, AISLE_X, KITCHEN_Z, BAR, PIZZA_COUNTER, SLICE_CASE_MAX } from './room.js';
 import { workerType } from './talk.js';
 
 export const MAX_STAFF = 10; // including the player (Gama: 10 max)
@@ -623,7 +623,7 @@ export class Workers {
     }
     // nobody ordered it: cheese/pepperoni-style pies go in the slice case, anything else on the shelf
     const pz = pizza(f.targetPizzaId);
-    if (f.kind === 'pie' && pz?.price?.slice && g.sliceCase.stock.length < 3) {
+    if (f.kind === 'pie' && pz?.price?.slice && g.sliceCase.stock.length < SLICE_CASE_MAX) {
       g.sliceCase.stock.push({ pizzaId: pz.id, slices: f.slices(), quality: 0.85, stars: 2, pie: f });
       g.scene.add(f.group);
       f.group.scale.setScalar(0.5);

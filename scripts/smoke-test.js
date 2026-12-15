@@ -170,6 +170,50 @@ const day = await page.evaluate(`(async () => { ${helpers}
   const squeezed = g.camera.position.z < w0.z;
   log.push('squeezed past the worker with F: ' + squeezed);
   if (!squeezed) throw new Error('could not squeeze past a worker');
+  // jump: Space hops you up and gravity lands you back at eye height
+  g.camera.position.set(-4.15, 1.65, -3.0);
+  if (!g.player.jump()) throw new Error('could not jump');
+  let peak = 0;
+  for (let i = 0; i < 60; i++) { g.player.fall(1 / 30); peak = Math.max(peak, g.camera.position.y); }
+  log.push('jumped to ' + (peak - 1.65).toFixed(2) + ' m, landed at ' + g.camera.position.y.toFixed(2));
+  if (peak - 1.65 < 0.5 || Math.abs(g.camera.position.y - 1.65) > 0.001) throw new Error('jump did not go up and land');
+  // the sidewalk in front of the shop is clear: walk along it from the west shops to Bellmore Ave
+  const pole = g.camera.position;
+  pole.set(-25, 1.65, 5.6);
+  g.player.squeezing = true; // only checking for things in the way, not passers-by
+  for (let i = 0; i < 400; i++) g.player.move(0.1, 0);
+  g.player.squeezing = false;
+  log.push('walked the sidewalk past the shop to x ' + pole.x.toFixed(1));
+  if (pole.x < 12) {
+    const near = g.room.colliders.filter((c) => !c.off?.() && pole.x + 0.4 > c.x0 && pole.x - 0.2 < c.x1 && pole.z + 0.3 > c.z0 && pole.z - 0.3 < c.z1);
+    const ppl = g.player.bodies().filter((b) => Math.hypot(b.x - pole.x, b.z - pole.z) < 1);
+    throw new Error('something blocks the sidewalk in front of the shop at x ' + pole.x.toFixed(1) + ' ' + JSON.stringify(near) + ' people ' + JSON.stringify(ppl));
+  }
+  // live traffic: cars move on Lido Blvd and stop for you when you step in front of them
+  const car = g.traffic.cars.find((c) => c.lane.id === 'lido-east');
+  const s0 = car.s;
+  for (let i = 0; i < 20; i++) g.traffic.update(0.1);
+  log.push('a Lido Blvd car drove ' + (car.s - s0).toFixed(1) + ' m in 2 s');
+  if (!(car.s - s0 > 5)) throw new Error('traffic is not moving');
+  pole.set(car.s + 9, 1.65, car.lane.fixed);
+  for (let i = 0; i < 40; i++) g.traffic.update(0.1);
+  const gap = pole.x - car.s;
+  log.push('car stopped ' + gap.toFixed(1) + ' m from you in the road, speed ' + car.v.toFixed(1));
+  if (gap < 2.3 || car.v > 0.1) throw new Error('a car drove into you');
+  // cross-street cars get across Lido Blvd eventually
+  pole.set(-4.15, 1.65, -3.0);
+  const side = g.traffic.cars.find((c) => c.lane.id === 'Bellmore Ave-n');
+  side.s = g.traffic.roads.southTop + 30; side.crossed = false; side.wait = 0;
+  for (let i = 0; i < 600 && side.s > g.traffic.roads.northBot - 10; i++) g.traffic.update(0.1);
+  log.push('Bellmore Ave car crossed Lido Blvd: ' + (side.s < g.traffic.roads.northBot - 10));
+  if (!(side.s < g.traffic.roads.northBot - 10)) throw new Error('a cross-street car got stuck at Lido Blvd');
+  // the slice case holds 14 pies
+  const sc = g.sliceCase, had = sc.stock.length;
+  for (let i = had; i < 20; i++) sc.stockStart([g.orders.menu[0].id]);
+  log.push('slice case holds ' + sc.stock.length + ' pies');
+  if (sc.stock.length !== 14) throw new Error('slice case should hold 14 pies');
+  for (const x of sc.stock.splice(had)) x.pie.dispose();
+  sc.layout();
   g.camera.position.set(-4.15, 1.65, -3.0);
   // hand a baked, uncut pie to the dough worker: they pass it on until it's served
   g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'oven' }, { role: 'server' }]);

@@ -180,3 +180,11 @@ Step 2 (built): guests work in the host's shop. They ring up customers at the re
 Known limit: some strict home or school networks block direct connections. Fixing that needs a relay (TURN) server, which usually costs money.
 Testing: `npm run mp-test` plays two tabs on one computer; `npm run mp-online` does the same over the real internet.
 
+
+## Streets: traffic, crosswalks, signs, jumping (Gama, 2026-12-15)
+- Live traffic (src/traffic.js): generic cars drive both ways on Lido Blvd and up and down Parkside Dr, Bellmore Ave and Freeport Ave. They keep their distance, stop for you (and friends in multiplayer) when you're in front of them, stop at the line before crossing Lido Blvd, and Lido Blvd cars wait for anyone already crossing. Cars are solid. Hidden while you're in a city.
+- Crosswalks: white ladder stripes across Lido Blvd at each cross street and across each cross street along the Lido sidewalks, with stop lines. Which corners have them in real life is still a guess.
+- Street signs: one post per corner with two crossed blades, each lined up with and naming its own street, readable from both sides.
+- Jump: Space (Y on a controller).
+- The green chairs that sat on the sidewalk by the west corner were removed so the sidewalk is walkable.
+- The slice case holds up to 14 pies (3 across, stacked on glass racks).
