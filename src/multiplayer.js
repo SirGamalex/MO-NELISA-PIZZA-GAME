@@ -211,6 +211,29 @@ export class Multiplayer {
       gh.state = c.s; gh.hasMenu = c.m; gh.status = c.st;
     }
     for (const [id, gh] of this.ghosts) if (!seen.has(id)) { gh.mesh.removeFromParent(); this.ghosts.delete(id); }
+    // the host's hired workers
+    this.crew = this.crew || new Map();
+    const wseen = new Set();
+    for (const wk of w.workers || []) {
+      const key = wk.i + ':' + wk.n;
+      wseen.add(key);
+      let cw = this.crew.get(key);
+      if (!cw) {
+        const mesh = person(SHIRTS[(wk.i + 4) % SHIRTS.length], SKIN[(wk.i * 3 + 1) % SKIN.length], true);
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.4), new THREE.MeshLambertMaterial({ color: '#f4f1ea' }));
+        box.position.set(0, 1.02, 0.35);
+        mesh.add(box);
+        mesh.add(nameTag(wk.n));
+        mesh.position.set(wk.x, 0, wk.z);
+        this.group.add(mesh);
+        cw = { mesh, box, to: new THREE.Vector3() };
+        this.crew.set(key, cw);
+      }
+      cw.to.set(wk.x, 0, wk.z);
+      cw.mesh.rotation.y = wk.r;
+      cw.box.visible = !!wk.c;
+    }
+    for (const [k, cw] of this.crew) if (!wseen.has(k)) { cw.mesh.removeFromParent(); this.crew.delete(k); }
   }
 
   // host: what guests need to see of the shop
@@ -220,6 +243,7 @@ export class Multiplayer {
       clock: g.orders.clock(),
       money: g.save.money,
       customers: g.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ id: c.order.id, x: +c.group.position.x.toFixed(2), z: +c.group.position.z.toFixed(2), y: +c.group.position.y.toFixed(2), r: +c.group.rotation.y.toFixed(2), s: c.state, m: !!c.hasMenu, st: c.order.status })),
+      workers: g.workers.list.map((w, i) => ({ i, x: +w.group.position.x.toFixed(2), z: +w.group.position.z.toFixed(2), r: +w.group.rotation.y.toFixed(2), c: w.group.userData.carry?.visible ? 1 : 0, n: w.name })),
       tickets: g.orders.list.filter((o) => o.status === 'open' || o.status === 'register' || o.status === 'seating').map((o) => ({ id: o.id, type: o.type, pizzaId: o.pizzaId, soda: o.soda, status: o.status, needsCup: o.needsCup, timeLeft: o.timeLeft, patience: o.patience === Infinity ? -1 : o.patience, cs: o.customer?.state, cm: !!o.customer?.hasMenu })),
     };
   }
@@ -233,6 +257,7 @@ export class Multiplayer {
       r.mesh.rotation.y = r.ry;
     }
     for (const gh of this.ghosts.values()) gh.mesh.position.lerp(gh.to, Math.min(1, dt * 8));
+    for (const cw of this.crew?.values() || []) cw.mesh.position.lerp(cw.to, Math.min(1, dt * 8));
     this.poseT = (this.poseT || 0) - dt;
     if (this.poseT <= 0 && this.mode !== 'joining') {
       this.poseT = 0.1;
@@ -276,6 +301,8 @@ export class Multiplayer {
     this.net = null; this.lobby = null; this.mode = null;
     for (const r of this.remotes.values()) r.mesh.removeFromParent();
     for (const gh of this.ghosts.values()) gh.mesh.removeFromParent();
+    for (const cw of this.crew?.values() || []) cw.mesh.removeFromParent();
+    this.crew?.clear();
     this.remotes.clear(); this.ghosts.clear(); this.tickets = [];
     this.render();
     // a guest's own shop was paused while away: reload it fresh from the save

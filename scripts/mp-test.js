@@ -54,7 +54,7 @@ await a.evaluate(prep); await b.evaluate(prep);
 const tick = async (n = 10) => { for (let i = 0; i < n; i++) { await a.evaluate(() => window.__step(1)); await b.evaluate(() => window.__step(1)); await a.waitForTimeout(30); } };
 // guest opens the multiplayer screen first (listens for public games), then the host hosts publicly
 await b.evaluate(() => window.__game.mp.show(null));
-await a.evaluate(() => { const g = window.__game; g.mp.hostGame(true); g.orders.spawn({ type: 'togo', pizzaId: g.orders.menu[0].id }); });
+await a.evaluate(() => { const g = window.__game; g.setStaff([{ role: 'dough' }, { role: 'oven' }]); g.mp.hostGame(true); g.orders.spawn({ type: 'togo', pizzaId: g.orders.menu[0].id }); });
 await tick(online ? 400 : 140); // online: give the relays time to introduce the two players
 const listed = await b.evaluate(() => [...window.__game.mp.publicGames.values()].map((x) => x.name + ':' + x.code));
 const code = await a.evaluate(() => window.__game.mp.code);
@@ -65,11 +65,12 @@ await a.evaluate(() => window.__game.camera.position.set(-4.15, 1.65, -2));
 await b.evaluate(() => window.__game.camera.position.set(-4.15, 1.65, -5));
 await tick(40);
 const A = await a.evaluate(() => { const m = window.__game.mp; return { mode: m.mode, count: m.count, remotes: [...m.remotes.values()].map((r) => r.name + '@' + r.mesh.position.z.toFixed(1)) }; });
-const B = await b.evaluate(() => { const m = window.__game.mp; return { mode: m.mode, count: m.count, remotes: [...m.remotes.values()].map((r) => r.name + '@' + r.mesh.position.z.toFixed(1)), ghosts: m.ghosts.size, tickets: m.tickets.length, clock: m.hostClock, ownCustomers: window.__game.customers.list.length }; });
+const B = await b.evaluate(() => { const m = window.__game.mp; return { mode: m.mode, count: m.count, remotes: [...m.remotes.values()].map((r) => r.name + '@' + r.mesh.position.z.toFixed(1)), ghosts: m.ghosts.size, crew: m.crew?.size || 0, tickets: m.tickets.length, clock: m.hostClock, ownCustomers: window.__game.customers.list.length }; });
 console.log('host:', JSON.stringify(A));
 console.log('guest:', JSON.stringify(B));
 if (A.mode !== 'host' || B.mode !== 'guest' || A.count !== 2 || B.count !== 2) throw new Error('players did not connect');
 if (!A.remotes[0]?.startsWith('Guesty@-5') || !B.remotes[0]?.startsWith('Hosty@-2')) throw new Error('players do not see each other in the right place');
+if (B.crew !== 2) throw new Error('guest does not see the host\'s workers');
 if (B.ghosts < 1 || B.tickets < 1 || !B.clock || B.ownCustomers !== 0) throw new Error('guest does not see the host\'s customers and tickets');
 // step 2: the guest works in the host's shop. Ring up the take-out customer, serve it, seat a diner.
 await a.evaluate(() => { const g = window.__game; g.orders.spawn({ type: 'dine', pizzaId: g.orders.menu[0].id }); for (let i = 0; i < 300; i++) g.customers.update(0.1, g.camera); });
