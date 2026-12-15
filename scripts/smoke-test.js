@@ -47,8 +47,13 @@ const helpers = `
   const g = window.__game;
   g.pad.active = true; // headless Chrome has no pointer lock; act like a controller player so nothing auto-pauses
   const V = g.camera.position.constructor;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  // wait for a condition instead of a fixed time (slow PCs without a graphics card draw only a few frames a second)
+  // step the game ourselves without drawing: a browser with no graphics card can take seconds per
+  // frame on the full town, so waiting for real frames would time out
+  g.renderer.setAnimationLoop(null);
+  const step = () => { const r = g.renderer.render; g.renderer.render = () => {}; try { g.frame(); } finally { g.renderer.render = r; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const wait = async (ms) => { for (let t = 0; t < ms; t += 50) { step(); await sleep(50); } };
+  // wait for a condition instead of a fixed time
   const until = async (fn, ms = 15000) => { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > ms) return false; await wait(50); } return true; };
   // fast-forward a customer walking in from the sidewalk to the register
   const arrive = (o) => { for (let i = 0; i < 600 && !g.orders.atRegister.includes(o); i++) g.customers.update(0.1, g.camera, g.bodyPos, []); return g.orders.atRegister.includes(o); };
@@ -118,6 +123,8 @@ const tut = await page.evaluate(`(async () => { ${helpers}
   } catch (e) { log.push('ERROR ' + e.stack); return { log, final: false, orderDone: false }; }
 })()`);
 console.log(tut.log.join('\n'));
+await page.evaluate(() => { const g = window.__game; g.renderer.setAnimationLoop(() => g.frame()); });
+await page.waitForTimeout(500);
 await page.screenshot({ path: join(shots, 'monelisa-tutorial-end.png') });
 
 const day = await page.evaluate(`(async () => { ${helpers}
@@ -239,6 +246,8 @@ const day = await page.evaluate(`(async () => { ${helpers}
   return { log, knots: k.status, mode: g.mode, savedDay: saved.day, served: g.orders.stats.served };
 })()`);
 console.log(day.log.join('\n'));
+await page.evaluate(() => { const g = window.__game; g.renderer.setAnimationLoop(() => g.frame()); });
+await page.waitForTimeout(500);
 await page.screenshot({ path: join(shots, 'monelisa-summary.png') });
 await browser.close();
 await server.close();
