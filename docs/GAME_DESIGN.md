@@ -77,7 +77,7 @@ Hire up to 9 (10 people working, counting you) from the pause menu or the end-of
 
 **You have a job too.** Everyone working (you included) gets one. Workers on "Any job" leave your job to you. Two people can share a job.
 
-**Hand things to workers.** Holding food, look at a worker and press E (A on a controller) to hand it over. They do their step and pass it to whoever has the next job: dough worker stretches, oven worker bakes and pulls it on time, cutter cuts, then it's boxed/plated, or a waiter carries it to the table. If nobody has the next job, they do it themselves. Food nobody ordered goes in the slice case or on the landing shelf. Handed food is judged like yours (toppings aren't added by workers).
+**Hand things to workers.** Holding food, look at a worker and press E (A on a controller) to hand it over. Whoever gets it first looks at the food to see what it still needs. If that step is their job they do it, otherwise they walk it to whoever has that job: dough worker stretches, line worker adds any recipe toppings still missing (only the missing ones, in recipe order), oven worker bakes and pulls it on time, cutter cuts, then it's boxed/plated, or a waiter carries it to the table. If nobody has the next job, they do it themselves. Food nobody ordered goes in the slice case or on the landing shelf. Handed food is judged like yours.
 
 Orders pass down the line from job to job. If nobody has the next job, the worker keeps going with it, so nothing gets stuck. Worker-made food is about 2-star quality. With no waiter, guests seat themselves, take a menu from the host stand, and get their food right away.
 

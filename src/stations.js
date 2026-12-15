@@ -527,7 +527,7 @@ class OvenStation extends Station {
       g.setHeld(null);
       this.decks[i] = pie;
       g.scene.add(pie.group);
-      pie.group.position.set(3.3, this.game.room.props.ovenDeckYs[i] - 0.1, -4.35);
+      pie.group.position.set(SPOT.oven.x, this.game.room.props.ovenDeckYs[i] - 0.1, this.game.room.props.ovenZ);
       pie.group.rotation.set(0, 0, 0);
       pie.group.scale.setScalar(1);
       g.audio?.thud();

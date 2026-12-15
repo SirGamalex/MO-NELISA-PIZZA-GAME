@@ -422,10 +422,27 @@ export function makeReadyPie(pz) {
   pie.press(0, 0);
   pie.radius.fill(1);
   pie.finishStretch();
+  addToppings(pie, pz);
+  pie.setBake(1);
+  pie.baked = true;
+  autoCut(pie, pz);
+  return pie;
+}
+
+// recipe toppings (before the oven) that this pie is still missing
+export function missingToppings(pie, pz) {
+  if (!pz?.recipe || pie.baked) return [];
+  return pz.recipe.layers.flat().filter((id) => pie.amountScore(id) < 0.9);
+}
+
+// put the recipe's toppings on (only the ones still missing), in recipe order
+export function addToppings(pie, pz, only = null) {
   for (const id of pz.recipe.layers.flat()) {
+    if (only && !only.includes(id)) continue;
     const ing = ingredient(id);
     if (ing.style === 'pieces') {
-      for (let i = 0; i < ing.min + 2; i++) {
+      const have = pie.counts.get(id) || 0;
+      for (let i = have; i < ing.min + 2; i++) {
         const a = i * 2.39996, r = 0.78 * Math.sqrt((i + 0.5) / (ing.min + 2));
         pie.addPiece(id, Math.cos(a) * r, Math.sin(a) * r, 'pre');
       }
@@ -435,10 +452,6 @@ export function makeReadyPie(pz) {
       }
     }
   }
-  pie.setBake(1);
-  pie.baked = true;
-  autoCut(pie, pz);
-  return pie;
 }
 
 // cut a pie the right way for its recipe (used by workers and the slice case)

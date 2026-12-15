@@ -183,6 +183,24 @@ const day = await page.evaluate(`(async () => { ${helpers}
   }
   log.push('handed pie went: ' + handLog.join(' -> ') + ' | order ' + handOrder.status);
   if (handOrder.status !== 'done') throw new Error('handed pie was never served');
+  // hand a plain stretched dough to the dough worker: they see it needs toppings, so it goes to the line worker, then oven, cutter, served
+  g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'line' }, { role: 'oven' }, { role: 'cutting' }]);
+  const plainPz = g.orders.menu.find((p) => p.recipe.layers.flat().length >= 3) || g.orders.menu[1];
+  const plainOrder = g.orders.spawn({ type: 'dine', pizzaId: plainPz.id });
+  g.orders.printDine(plainOrder);
+  const plain = new window.__Pie({ base: plainPz.shape === 'square' ? 'pan' : 'dough_ball', targetPizzaId: plainPz.id });
+  plain.orderId = plainOrder.id;
+  plain.flour(); plain.press(0, 0); plain.radius.fill(1); plain.finishStretch();
+  g.setHeld(plain);
+  g.handTo(g.workers.list[1]);
+  const plainLog = [];
+  for (let i = 0; i < 600 && plainOrder.status === 'open'; i++) {
+    g.orders.update(0.25); g.customers.update(0.25, g.camera); g.workers.update(0.25); g.oven.update(0.25);
+    for (const w of g.workers.list) { const lab = w.name + ' (' + w.role + '): ' + g.workers.label(w); if (plainLog.at(-1) !== lab && w.job?.food === plain) plainLog.push(lab); }
+  }
+  log.push('plain dough went: ' + plainLog.join(' -> ') + ' | order ' + plainOrder.status);
+  if (!plainLog.some((x) => x.includes('(line)') && x.includes('topping'))) throw new Error('the line worker never topped the plain dough: ' + plainLog.join(' -> ') + ' | ' + plainOrder.status);
+  if (plainOrder.status !== 'done') throw new Error('plain dough never served: ' + plainLog.join(' -> ') + ' | ' + plainOrder.status + ' miss=' + JSON.stringify(plain.baked) + ' bake=' + plain.bake?.toFixed?.(2) + ' cuts=' + plain.cuts.length);
   // a kid brings a drawing: walk in, ask, say yes, it goes on the board and is saved
   const drawsBefore = (g.save.drawings || []).length;
   const kid = g.kids.spawn();

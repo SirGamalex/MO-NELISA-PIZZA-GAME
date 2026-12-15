@@ -10,7 +10,7 @@
 // Pay: $10 a day, +$2.50 for every day after day 1. Max 10 people working, counting you.
 import * as THREE from 'three';
 import { pizza, item, isSide } from './data.js';
-import { makeReadyPie, autoCut } from './pie.js';
+import { makeReadyPie, autoCut, missingToppings, addToppings } from './pie.js';
 import { HOST_SPOT, MENU_STAND, WAITER_IDLE, DINING_ENTRY, DINING_EXIT, stepNpc, routeTo, routeBack } from './customers.js';
 import { SPOT, AISLE_X, KITCHEN_Z, BAR, PIZZA_COUNTER } from './room.js';
 import { workerType } from './talk.js';
@@ -496,6 +496,7 @@ export class Workers {
   // what this food needs next
   nextReal(food) {
     if (!food.stretchDone) return 'stretch';
+    if (food.kind === 'pie' && missingToppings(food, pizza(food.targetPizzaId)).length) return 'toppings';
     if (!food.baked) return 'oven';
     if (food.kind === 'pie' && !food.cuts.length) return 'cutting';
     return 'serve';
@@ -509,6 +510,7 @@ export class Workers {
 
   roleFor(stage, food) {
     if (stage === 'stretch') return 'dough';
+    if (stage === 'toppings') return 'line';
     if (stage === 'oven') return 'oven';
     if (stage === 'cutting') return 'cutting';
     const o = this.orderFor(food);
@@ -539,7 +541,9 @@ export class Workers {
     else if (w.job) this.drop(w);
     w.reserved = false;
     this.carry(w, food);
-    w.job = { kind: 'real', food, stage: this.nextReal(food) };
+    // look at what the food needs next: do it if it's my job (or nobody has that job), otherwise pass it to whoever does
+    const stage = this.nextReal(food);
+    w.job = { kind: 'handoff', food, stage, role: this.roleFor(stage, food), waitT: 0 };
     this.startJob(w);
     this.game.talk.react(w, 'take', { cooldown: 0 });
     this.game.hud.toast(`${from} handed ${item(food.targetPizzaId)?.name ?? 'it'} to ${w.name} (${roleName(w.role)}).`);
@@ -558,9 +562,9 @@ export class Workers {
       w.wait = 1;
       return;
     }
-    const at = { stretch: 'dough', oven: 'oven', cutting: 'cut', serve: o?.type === 'dine' ? 'pass' : 'box' }[j.stage];
+    const at = { stretch: 'dough', toppings: 'make', oven: 'oven', cutting: 'cut', serve: o?.type === 'dine' ? 'pass' : 'box' }[j.stage];
     this.goTo(w, at);
-    w.wait = { stretch: 6, oven: 1, cutting: 5, serve: 2 }[j.stage];
+    w.wait = { stretch: 6, toppings: 8, oven: 1, cutting: 5, serve: 2 }[j.stage];
   }
 
   stepReal(w) {
@@ -569,6 +573,11 @@ export class Workers {
     const f = j.food;
     if (j.stage === 'stretch') {
       if (f.kind === 'knots') f.layOut?.(); else f.finishStretch();
+    } else if (j.stage === 'toppings') {
+      const pz = pizza(f.targetPizzaId);
+      const miss = missingToppings(f, pz);
+      addToppings(f, pz, miss);
+      g.hud.toast(`${w.name} topped the ${pz.name}. Next: the oven.`);
     } else if (j.stage === 'oven') {
       if (j.deck == null) {
         const i = g.oven.decks.findIndex((x) => !x);
@@ -577,7 +586,7 @@ export class Workers {
         g.oven.decks[i] = f;
         f.pulling = true; // nobody else pulls this one
         g.scene.add(f.group);
-        f.group.position.set(3.3, g.room.props.ovenDeckYs[i] - 0.1, -4.35);
+        f.group.position.set(SPOT.oven.x, g.room.props.ovenDeckYs[i] - 0.1, g.room.props.ovenZ);
         f.group.rotation.set(0, 0, 0);
         f.group.scale.setScalar(1);
         w.wait = 0.2;
@@ -689,7 +698,7 @@ export class Workers {
       case 'seat': return 'seating a table';
       case 'deliver': return 'bringing food to a table';
       case 'menu': return 'bringing menus to a table';
-      case 'real': return `${{ stretch: 'stretching', oven: 'baking', cutting: 'cutting', serve: 'serving' }[j.stage]} the ${item(j.food.targetPizzaId)?.name ?? 'pie'} you handed over`;
+      case 'real': return `${{ stretch: 'stretching', toppings: 'topping', oven: 'baking', cutting: 'cutting', serve: 'serving' }[j.stage]} the ${item(j.food.targetPizzaId)?.name ?? 'pie'} you handed over`;
       case 'handoff': return j.to ? `handing it to ${j.to.name}` : 'waiting to hand it off';
       default: return `${j.carrying ? 'carrying to ' + j.order.pipe.stage : j.order.pipe?.stage ?? ''} · ${item(j.order.pizzaId).name}`;
     }

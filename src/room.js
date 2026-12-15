@@ -449,6 +449,7 @@ export function buildRoom(scene) {
     props.ovenDecks.push(door);
   });
   props.ovenDeckYs = deckYs;
+  props.ovenZ = ROOM.minZ + 0.6;
   const hood = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.7, 1.4), steel);
   hood.position.set(-0.9, 2.65, ROOM.minZ + 0.7);
   room.add(hood);
