@@ -1,0 +1,847 @@
+{
+  "_about": "The ONLY menu for the game: the pizzas (23 from the current online menu plus the 10\" gluten-free and vegan pies from the 2021 menu) and garlic knots under 'sides'. Prices are real menu prices (see sources). Every recipe is 'inferred' until a photo or the pizza maker confirms it; do not change an inferred recipe without asking Gama. recipe.layers are applied in order before the oven (items inside one layer can go in any order). recipe.finish goes on after the oven. Ingredient ids are defined in data/ingredients.json.",
+  "restaurant": "MO'NELISA Italian Restaurant & Pizzeria, 28 Lido Blvd, Point Lookout, NY",
+  "sources": {
+    "toast": "MO'NELISA online ordering page on Toast (order.toasttab.com/online/mo-nelisa-28-lido-blvd), 18\" pie and slice prices, stored copy dated Oct 2026",
+    "takeout2021": "MO'NELISA Take-Out Menu PDF (2021) on monelisapizza.com: pie descriptions, and the only listed price for the plain Neapolitan pie",
+    "derived": "Not listed anywhere; worked out from other listed prices",
+    "staff": "Gama (MO'NELISA insider info, 2026-12-14): regular cheese pie about $22, slice $4, garlic knots $2"
+  },
+  "pizzas": [
+    {
+      "id": "neapolitan",
+      "name": "Neapolitan (Cheese)",
+      "shape": "round",
+      "unlockDay": 1,
+      "price": {
+        "pie18": 22.0,
+        "slice": 4.0,
+        "pieSource": "staff",
+        "sliceSource": "staff",
+        "note": "Gama: a regular pie is about $22 and a slice is $4"
+      },
+      "menuText": "Homemade sauce and hand-shredded mozzarella.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "menu text",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "pepperoni",
+      "name": "Pepperoni",
+      "shape": "round",
+      "unlockDay": 1,
+      "price": {
+        "pie18": 25.5,
+        "slice": 4.18,
+        "pieSource": "derived",
+        "sliceSource": "toast",
+        "note": "18\" = cheese pie $22 (staff) + full-pie topping $3.50 (2021 menu)"
+      },
+      "menuText": "Our cheese pie with pepperoni.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "pepperoni"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "sicilian",
+      "name": "Sicilian",
+      "shape": "square",
+      "unlockDay": 3,
+      "price": {
+        "pie18": 26.95,
+        "slice": 3.82,
+        "pieSource": "toast",
+        "sliceSource": "toast",
+        "note": "Toast also lists an 18\" Sicilian at $24.99"
+      },
+      "menuText": "Thick square pan pie.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ]
+        ],
+        "finish": [],
+        "cut": 12
+      }
+    },
+    {
+      "id": "grandma",
+      "name": "Grandma",
+      "shape": "square",
+      "unlockDay": 2,
+      "price": {
+        "pie18": 25.73,
+        "slice": 4.05,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Thin square pie.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "shredded_mozz"
+          ],
+          [
+            "crushed_tomato"
+          ],
+          [
+            "olive_oil"
+          ]
+        ],
+        "finish": [
+          "basil"
+        ],
+        "cut": 12
+      }
+    },
+    {
+      "id": "white",
+      "name": "The White",
+      "shape": "round",
+      "unlockDay": 3,
+      "price": {
+        "pie18": 28.99,
+        "slice": 4.42,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Thin garlic crust with ricotta, Parmesan, shredded mozzarella and olive oil. No sauce.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "menu text",
+        "layers": [
+          [
+            "garlic_crust",
+            "olive_oil"
+          ],
+          [
+            "shredded_mozz",
+            "ricotta",
+            "grated_parm"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "margherita",
+      "name": "Margherita",
+      "shape": "round",
+      "unlockDay": 2,
+      "price": {
+        "pie18": 27.18,
+        "slice": 4.42,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Sauce, fresh mozzarella, basil.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "crushed_tomato"
+          ],
+          [
+            "fresh_mozz"
+          ],
+          [
+            "olive_oil"
+          ]
+        ],
+        "finish": [
+          "basil"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "upside_down",
+      "name": "Upside Down",
+      "shape": "square",
+      "unlockDay": 2,
+      "price": {
+        "pie18": 26.95,
+        "slice": 3.82,
+        "pieSource": "toast",
+        "sliceSource": "toast",
+        "note": "Toast also lists an 18\" Upside Down at $24.99"
+      },
+      "menuText": "Cheese goes down first, sauce on top.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "project instructions (cheese before sauce); rest is a guess",
+        "layers": [
+          [
+            "shredded_mozz"
+          ],
+          [
+            "red_sauce"
+          ]
+        ],
+        "finish": [
+          "parm_shavings"
+        ],
+        "cut": 12
+      }
+    },
+    {
+      "id": "grandma_vodka",
+      "name": "Grandma Alla Vodka",
+      "shape": "square",
+      "unlockDay": 3,
+      "price": {
+        "pie18": 27.99,
+        "slice": 4.42,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Thin square crust with fresh and shredded mozzarella and vodka sauce.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu text",
+        "layers": [
+          [
+            "shredded_mozz",
+            "fresh_mozz"
+          ],
+          [
+            "vodka_sauce"
+          ]
+        ],
+        "finish": [
+          "basil"
+        ],
+        "cut": 12
+      }
+    },
+    {
+      "id": "veggie",
+      "name": "Veggie",
+      "shape": "round",
+      "unlockDay": 4,
+      "price": {
+        "pie18": 27.18,
+        "slice": 3.82,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Cheese pie loaded with vegetables.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess (vegetables taken from the menu's topping list)",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "peppers",
+            "spinach",
+            "olives",
+            "caramelized_onions"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "hot_honey_neapolitan",
+      "name": "Hot Honey Neapolitan",
+      "shape": "round",
+      "unlockDay": 4,
+      "price": {
+        "pie18": 29.89,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Neapolitan with pepperoni and a hot honey drizzle.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "pepperoni"
+          ]
+        ],
+        "finish": [
+          "hot_honey"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "sicilian_hot_honey",
+      "name": "Sicilian Hot Honey",
+      "shape": "square",
+      "unlockDay": 4,
+      "price": {
+        "pie18": 31.45,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Sicilian with pepperoni and a hot honey drizzle.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "pepperoni"
+          ]
+        ],
+        "finish": [
+          "hot_honey"
+        ],
+        "cut": 12
+      }
+    },
+    {
+      "id": "caprese",
+      "name": "The Caprese",
+      "shape": "square",
+      "unlockDay": 5,
+      "price": {
+        "pie18": 29.15,
+        "slice": 4.42,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Thin garlic crust with fresh tomato, fresh mozzarella, basil and balsamic glaze.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu text (listed as an 18\" square); finish timing is a guess",
+        "layers": [
+          [
+            "garlic_crust"
+          ],
+          [
+            "fresh_mozz"
+          ],
+          [
+            "fresh_tomato"
+          ]
+        ],
+        "finish": [
+          "basil",
+          "balsamic_glaze"
+        ],
+        "cut": 12
+      }
+    },
+    {
+      "id": "meat_lovers",
+      "name": "Meat Lover's",
+      "shape": "round",
+      "unlockDay": 5,
+      "price": {
+        "pie18": 31.93,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast",
+        "note": "Toast also lists an 18\" Meat Lover's at $30.99"
+      },
+      "menuText": "Pepperoni, sausage, meatball and ham.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess (meats taken from the menu's meat calzone and topping list)",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "pepperoni",
+            "sausage",
+            "meatball",
+            "ham"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "buffalo",
+      "name": "Buffalo Chicken",
+      "shape": "round",
+      "unlockDay": 5,
+      "price": {
+        "pie18": 31.93,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Fried chicken in buffalo sauce, mozzarella, blue cheese drizzle.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu text",
+        "layers": [
+          [
+            "buffalo_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "fried_chicken"
+          ]
+        ],
+        "finish": [
+          "blue_cheese_drizzle"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "bbq",
+      "name": "BBQ Chicken",
+      "shape": "round",
+      "unlockDay": 6,
+      "price": {
+        "pie18": 31.93,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Fried chicken in BBQ sauce, mozzarella, ranch drizzle.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu text",
+        "layers": [
+          [
+            "bbq_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "fried_chicken"
+          ]
+        ],
+        "finish": [
+          "ranch_drizzle"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "chicken_bacon_ranch",
+      "name": "Chicken Bacon Ranch",
+      "shape": "round",
+      "unlockDay": 6,
+      "price": {
+        "pie18": 29.99,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Chicken, bacon, mozzarella, ranch.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "olive_oil"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "fried_chicken",
+            "bacon"
+          ]
+        ],
+        "finish": [
+          "ranch_drizzle"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "chicken_parm",
+      "name": "Chicken Parmigiana",
+      "shape": "round",
+      "unlockDay": 6,
+      "price": {
+        "pie18": 31.93,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Breaded chicken cutlet, sauce, mozzarella.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "chicken_cutlet"
+          ]
+        ],
+        "finish": [
+          "basil"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "chicken_caesar",
+      "name": "Chicken Caesar",
+      "shape": "round",
+      "unlockDay": 7,
+      "price": {
+        "pie18": 29.89,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Mozzarella and olive oil base with grilled chicken, romaine, Parmesan and Caesar dressing.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu text; what goes on after the oven is a guess",
+        "layers": [
+          [
+            "olive_oil"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "grilled_chicken"
+          ]
+        ],
+        "finish": [
+          "romaine",
+          "parm_shavings",
+          "caesar_dressing"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "chicken_marsala",
+      "name": "Chicken Marsala",
+      "shape": "round",
+      "unlockDay": 7,
+      "price": {
+        "pie18": 29.99,
+        "slice": 4.83,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Chicken, mushrooms, marsala sauce, mozzarella.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "marsala_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "grilled_chicken",
+            "mushrooms"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "eggplant_ricotta",
+      "name": "Eggplant & Ricotta",
+      "shape": "round",
+      "unlockDay": 7,
+      "price": {
+        "pie18": 29.89,
+        "slice": 4.56,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Fried eggplant, ricotta, sauce, mozzarella.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "eggplant",
+            "ricotta"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "baked_ziti",
+      "name": "Baked Ziti",
+      "shape": "round",
+      "unlockDay": 8,
+      "price": {
+        "pie18": 28.99,
+        "slice": 4.42,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Baked ziti and ricotta on a cheese pie.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ],
+          [
+            "baked_ziti",
+            "ricotta"
+          ]
+        ],
+        "finish": [],
+        "cut": 8
+      }
+    },
+    {
+      "id": "alfredo_old_fashion",
+      "name": "Alfredo Old Fashion",
+      "shape": "square",
+      "unlockDay": 8,
+      "price": {
+        "pie18": 27.95,
+        "slice": 4.42,
+        "pieSource": "toast",
+        "sliceSource": "toast"
+      },
+      "menuText": "Hand-crushed sauce, fresh mozzarella, caramelized onions, sesame seed crust.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu text; square shape and layer order are guesses",
+        "layers": [
+          [
+            "sesame_crust"
+          ],
+          [
+            "fresh_mozz"
+          ],
+          [
+            "crushed_tomato"
+          ],
+          [
+            "caramelized_onions"
+          ]
+        ],
+        "finish": [],
+        "cut": 12
+      }
+    },
+    {
+      "id": "prosciutto_arugula",
+      "name": "Prosciutto Arugula",
+      "shape": "round",
+      "unlockDay": 8,
+      "price": {
+        "pie18": 27.98,
+        "slice": null,
+        "pieSource": "toast",
+        "sliceSource": null,
+        "note": "No slice price listed, so whole pies only"
+      },
+      "menuText": "Prosciutto and arugula.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess",
+        "layers": [
+          [
+            "olive_oil"
+          ],
+          [
+            "fresh_mozz"
+          ]
+        ],
+        "finish": [
+          "prosciutto",
+          "arugula",
+          "parm_shavings"
+        ],
+        "cut": 8
+      }
+    },
+    {
+      "id": "gluten_free",
+      "name": "Gluten Free Pie (10\")",
+      "shape": "round",
+      "size": "10in",
+      "base": "gf_dough",
+      "unlockDay": 9,
+      "price": {
+        "pie18": 12.99,
+        "slice": null,
+        "pieSource": "takeout2021",
+        "sliceSource": null,
+        "note": "10\" personal pie only (2021 menu price)"
+      },
+      "menuText": "10\" gluten-free pie.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu lists it; toppings are a guess (plain cheese)",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "shredded_mozz"
+          ]
+        ],
+        "finish": [],
+        "cut": 6
+      }
+    },
+    {
+      "id": "vegan",
+      "name": "Vegan Pie (10\")",
+      "shape": "round",
+      "size": "10in",
+      "unlockDay": 9,
+      "price": {
+        "pie18": 13.99,
+        "slice": null,
+        "pieSource": "takeout2021",
+        "sliceSource": null,
+        "note": "10\" personal pie only (2021 menu price)"
+      },
+      "menuText": "Dairy-free vegan mozzarella with ricotta and grated cheese.",
+      "recipe": {
+        "status": "inferred",
+        "basis": "2021 menu text (vegan cheeses); sauce is a guess",
+        "layers": [
+          [
+            "red_sauce"
+          ],
+          [
+            "vegan_mozz"
+          ],
+          [
+            "vegan_ricotta",
+            "vegan_grated"
+          ]
+        ],
+        "finish": [],
+        "cut": 6
+      }
+    }
+  ],
+  "sides": [
+    {
+      "id": "garlic_knots",
+      "name": "Garlic Knots",
+      "unlockDay": 1,
+      "pieces": 6,
+      "price": {
+        "order": 2.0,
+        "source": "staff",
+        "note": "Gama: garlic knots are $2 (not clear yet if that is per knot or per order; the game treats it as one order)"
+      },
+      "recipe": {
+        "status": "inferred",
+        "basis": "guess: dough ball, floured, cut into strips, tied into knots, baked, then garlic oil and Parmesan",
+        "knots": 6,
+        "finish": [
+          "garlic_oil",
+          "parm_shavings"
+        ]
+      }
+    }
+  ],
+  "drinks": [
+    {
+      "id": "fountain_soda",
+      "name": "Fountain Soda",
+      "unlockDay": 1,
+      "price": {
+        "cup": 5.0,
+        "source": "staff",
+        "note": "Gama: $5 for a cup with unlimited refills, good for that visit only (a new visit means a new $5 cup)"
+      },
+      "flavors": [
+        "Cola",
+        "Diet Cola",
+        "Lemon-Lime",
+        "Orange",
+        "Root Beer",
+        "Ginger Ale",
+        "Iced Tea",
+        "Lemonade"
+      ],
+      "flavorsStatus": "inferred: generic flavors until we know what the machine has (no brand names)"
+    }
+  ],
+  "_unlockNote": "Gama 2026-12-14: day 1 = cheese + pepperoni, day 2 adds Margherita, Grandma, Upside Down, then 3 new pies every day until all are unlocked. Earlier pies stay on the menu."
+}

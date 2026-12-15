@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MO'NELISA Pizza Game</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8D%95%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud">
+      <div id="topbar"><span id="day">Day 1</span><span id="clock">11:00 AM</span><span id="money">$0.00</span><span id="who"></span></div>
+      <div id="tickets"></div>
+      <div id="crosshair"></div>
+      <div id="prompt"></div>
+      <div id="toasts"></div>
+      <div id="recipe"></div>
+      <div id="oven"></div>
+      <div id="help"></div>
+      <div id="toolbar"></div>
+      <div id="result"></div>
+      <div id="pad-cursor"></div>
+      <div id="tutorial"><div id="tut-step"></div><div id="tut-text"></div><div class="tut-buttons"><button id="tut-finish" class="big">Start Day 1</button><button id="tut-skip" class="small">Skip tutorial</button></div></div>
+    </div>
+
+    <div id="title" class="overlay">
+      <div class="panel title-panel">
+        <div class="brand">MO'NELISA</div>
+        <div class="brand-sub">Italian Restaurant &amp; Pizzeria</div>
+        <div class="brand-addr">28 Lido Blvd · Point Lookout, NY</div>
+        <p class="tagline">Get behind the counter and make the shop's pizzas.</p>
+        <div id="slots"></div>
+        <div class="join-row">
+          <b>Join a friend's game</b>
+          <input id="join-name" type="text" maxlength="20" placeholder="Your name" />
+          <input id="join-code" type="text" maxlength="5" placeholder="CODE" />
+          <button id="btn-join-title">Join</button>
+        </div>
+        <div class="buttons"><button id="btn-tutorial">Play the tutorial</button><button id="btn-settings">⚙ Settings</button></div>
+        <div class="controls">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Mouse</kbd> look · <kbd>Shift</kbd> hurry · <kbd>Space</kbd> jump · hold <kbd>F</kbd> squeeze past people</div>
+          <div><kbd>E</kbd> use a station · <kbd>Esc</kbd> step back · <kbd>1</kbd>-<kbd>9</kbd> pick a bin · <kbd>Q</kbd> throw away · <kbd>E</kbd> on a diner: seat them / hand a menu</div>
+          <div>🎮 Controller: left stick walk · right stick look · <kbd>A</kbd> use · <kbd>B</kbd> back · <kbd>LB</kbd>/<kbd>RB</kbd> pick · <kbd>Y</kbd> jump / do it · hold <kbd>LB</kbd> squeeze past</div>
+        </div>
+        <p class="fine">A fan-made game. Characters are made-up people. Recipes marked “guess” are not confirmed yet.</p>
+      </div>
+    </div>
+
+    <div id="newgame" class="overlay">
+      <div class="panel">
+        <h2>New game</h2>
+        <label>Your name <input id="name-input" type="text" maxlength="20" /></label>
+        <p class="fine">This is the name your friends see when you play together. You can change it any time in Settings. You'll start with a short tutorial; you can skip it.</p>
+        <div class="buttons"><button id="btn-create" class="big">Start</button><button id="btn-cancel">Back</button></div>
+      </div>
+    </div>
+
+    <div id="settings" class="overlay">
+      <div class="panel settings-panel">
+        <h2>Settings</h2>
+        <h3>You</h3>
+        <label>Your name <input id="opt-name" type="text" maxlength="20" placeholder="Pizza Maker" /></label>
+        <p class="fine">Friends see this name when you play together.</p>
+        <h3>Sound</h3>
+        <label>Music <input id="opt-music" type="range" min="0" max="0.4" step="0.01" /></label>
+        <label>Sound effects <input id="opt-vol" type="range" min="0" max="0.6" step="0.01" /></label>
+        <h3>Graphics</h3>
+        <label>Quality <select id="opt-gfx"><option value="low">Low (fastest)</option><option value="medium">Medium</option><option value="high">High (sharpest)</option></select></label>
+        <label>Field of view <input id="opt-fov" type="range" min="55" max="95" step="1" /> <span id="opt-fov-val"></span></label>
+        <h3>Controls</h3>
+        <label>Mouse sensitivity <input id="opt-sens" type="range" min="0.2" max="2.5" step="0.05" /></label>
+        <label>Controller look speed <input id="opt-pad" type="range" min="0.3" max="2.5" step="0.05" /></label>
+        <div class="buttons"><button id="btn-settings-done" class="big">Done</button></div>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay">
+      <div class="panel">
+        <h2>Paused</h2>
+        <p>Click Resume (or the game) to keep playing.</p>
+        <div class="staff"></div>
+        <div class="buttons">
+          <button id="btn-resume" class="big">Resume</button>
+          <button id="btn-cities-pause">Grow the business</button>
+          <button id="btn-mp">Play with friends</button>
+          <button id="btn-settings-pause">⚙ Settings</button>
+          <button id="btn-skip-tut">Skip tutorial</button>
+          <button id="btn-quit">Save &amp; quit to title</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="summary" class="overlay">
+      <div class="panel">
+        <div id="summary-body"></div>
+        <div class="staff"></div>
+        <div class="buttons"><button id="btn-next" class="big">Next day</button><button id="btn-cities">Grow the business</button><button id="btn-tables">Rearrange tables</button></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
