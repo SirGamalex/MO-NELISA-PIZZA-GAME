@@ -56,3 +56,7 @@ Counter customers order and pay at the **cash register** first. Set pies down on
 - `src/`: the game code.
 
 Characters are generic made-up people, never real staff.
+
+## Play online
+
+https://alexandermacscott-del.github.io/MO-NELISA-PIZZA-GAME/ (updated automatically every time the game branch changes, by `.github/workflows/publish.yml`). Friends can open this link and join your shop with your multiplayer code.
