@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { connect, makeCode, validCode, MAX_PLAYERS } from './net.js';
 import { person } from './branches.js';
 import { serializePie, deserializePie } from './pie.js';
+import { item } from './data.js';
 import { SPOT } from './room.js';
 
 const SHIRTS = ['#c41e1e', '#1d6fb8', '#2a9d8f', '#e76f51', '#6d597a', '#f4a261', '#264653', '#8ab17d', '#b5838d'];
@@ -82,6 +83,15 @@ export class Multiplayer {
     const who = d.n || 'A friend';
     // the shared oven and shelf
     const give = (pie, where) => { this.net.send('give', { pie: serializePie(pie), where }, from); pie.dispose(); };
+    const slotOk = (arr) => Number.isInteger(d.slot) && d.slot >= 0 && d.slot < arr.length;
+    if (/^(oven|shelf)-(put|take)$/.test(d.type)) {
+      const arr = d.type.startsWith('oven') ? g.oven.decks : g.shelf.slots;
+      if (d.type === 'shelf-put' && !slotOk(arr)) d.slot = arr.findIndex((x) => !x); // "any free spot"
+      if (!slotOk(arr)) {
+        if (d.type.endsWith('-put') && d.pie) return give(deserializePie(d.pie), 'full'); // nowhere to put it
+        return this.net.send('give', { none: true }, from);
+      }
+    }
     if (d.type === 'oven-put') {
       const pie = deserializePie(d.pie);
       if (g.oven.decks[d.slot]) return give(pie, 'back');
@@ -179,10 +189,12 @@ export class Multiplayer {
     this.pending = 0;
     if (d.none || !d.pie) { g.hud.toast('Someone else got to it first.', 'bad'); return; }
     const pie = deserializePie(d.pie);
+    if (g.held && d.where === 'full') { g.hud.toast('No room on the shelf and your hands are full: that pie was dropped.', 'bad'); pie.dispose(); return; }
     if (g.held) { g.hud.toast('Hands full: it went back.', 'bad'); this.net.send('do', { type: 'shelf-put', slot: g.shelf.slots.findIndex((x) => !x), pie: d.pie, n: this.myName }, this.hostId); pie.dispose(); return; }
     g.setHeld(pie);
     g.audio?.thud();
     if (d.where === 'oven') { const b = pie.bake; g.hud.toast(b < 0.9 ? 'Pulled early: underbaked.' : b > 1.3 ? 'Burnt!' : b > 1.12 ? 'A little dark.' : 'Perfect bake!', b >= 0.9 && b <= 1.12 ? 'good' : 'bad'); }
+    if (d.where === 'full') g.hud.toast('No free spot there: you got it back.', 'bad');
     if (d.where === 'back') g.hud.toast('That spot was taken: you got it back.', 'bad');
     g.refreshStationUI();
   }
@@ -218,9 +230,10 @@ export class Multiplayer {
       this.render();
     });
     this.net.on('full', () => { this.game.hud.toast('That shop is full (10 players).', 'bad'); this.leave(); });
-    this.net.on('world', (w) => this.applyWorld(w));
-    this.net.on('kitchen', (k) => { if (this.guest) this.applyKitchen(k); });
-    this.net.on('give', (d) => this.receivePie(d));
+    // only the host may send these (not other guests in the room)
+    this.net.on('world', (w, from) => { if (from === this.hostId) this.applyWorld(w); });
+    this.net.on('kitchen', (k, from) => { if (this.guest && from === this.hostId) this.applyKitchen(k); });
+    this.net.on('give', (d, from) => { if (from === this.hostId) this.receivePie(d); });
     this.closeLobby();
     this.render();
     setTimeout(() => { if (this.mode === 'joining') { this.game.hud.toast(`Couldn't find a shop with code ${code}.`, 'bad'); this.leave(); } }, 20000);
@@ -297,7 +310,7 @@ export class Multiplayer {
     this.hostMoney = w.money;
     // the host's computer sends these: keep only well-formed tickets (no text that could turn into page code)
     const word = (v) => typeof v === 'string' && /^[a-z0-9_-]{1,40}$/.test(v);
-    w.tickets = (Array.isArray(w.tickets) ? w.tickets : []).filter((o) => o && Number.isInteger(o.id) && word(o.type) && word(o.status) && word(o.pizzaId)
+    w.tickets = (Array.isArray(w.tickets) ? w.tickets : []).filter((o) => o && Number.isInteger(o.id) && word(o.type) && word(o.status) && word(o.pizzaId) && item(o.pizzaId)
       && Number.isFinite(+o.timeLeft) && Number.isFinite(+o.patience)).slice(0, 60);
     w.customers = (Array.isArray(w.customers) ? w.customers : []).filter((c) => c && Number.isInteger(c.id)).slice(0, 80);
     this.tickets = w.tickets.map((o) => ({ ...o, patience: o.patience < 0 ? Infinity : o.patience, customer: { state: o.cs, hasMenu: o.cm } }));

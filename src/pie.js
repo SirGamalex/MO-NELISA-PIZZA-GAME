@@ -444,7 +444,7 @@ export function deserializePie(d) {
   if (d.sd) {
     for (const pc of d.pcs || []) p.addPiece(pc.i, pc.u, pc.v, pc.p);
     for (const [k, v] of Object.entries(d.g || {})) p.grids.set(k, fromB64(v));
-    if (d.img) {
+    if (typeof d.img === 'string' && d.img.startsWith('data:image/png;base64,')) { // only a picture made by the game
       const im = new Image();
       im.onload = () => { p.ctx.drawImage(im, 0, 0); p.texture.needsUpdate = true; };
       im.src = d.img;
