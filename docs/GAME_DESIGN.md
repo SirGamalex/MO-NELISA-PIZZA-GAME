@@ -154,3 +154,7 @@ Gama (2026-12-15): never more than 10 customers at once, even in a rush, and 7 o
 
 Gama (2026-12-15): you can do the waiter's job too. Look at a diner waiting by the dining-room door and press E (A) to seat them, then look at them at their table and press E (A) again to hand them a menu. Diners who are waiting to be seated or for a menu lose patience at 40% of the normal speed, so they don't walk out before you get to them.
 
+## Rearranging tables in your other shops
+
+Gama (2026-12-15): at the end of every day, press **Rearrange tables** on the end-of-day screen. Pick one of the shops you own in Point Lookout and drag its tables around a top-down plan (front door at the bottom, counter at the top). You can add up to 6 tables, remove them, or reset. About half of that shop's customers sit at a free table for a bit before leaving. The pizzeria's own dining room stays a copy of the real one and can't be rearranged.
+

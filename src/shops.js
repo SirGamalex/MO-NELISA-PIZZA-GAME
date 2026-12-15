@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { textSignTexture } from './textures.js';
 import { askingPrice, offerAmounts, makeOffer, walkedAway, lastWords } from './haggle.js';
 import { BRANCH_MAX_CREW, BRANCH_WAGE } from './branches.js';
+import { defaultTables, clampTable } from './tables.js';
 import { money } from './data.js';
 
 export const PROPERTIES = {
@@ -149,15 +150,25 @@ export class Shops {
     lot.awning.visible = ours;
     for (const m of [...lot.extras.children]) m.removeFromParent();
     if (!ours) return;
-    // a couple of red-checked tables so it looks open
+    this.placeTables(lot);
+  }
+
+  // red-topped tables wherever you arranged them (end-of-day screen), or two by default
+  placeTables(lot) {
+    if (!lot.tables) { lot.tables = new THREE.Group(); lot.group.add(lot.tables); }
+    for (const m of [...lot.tables.children]) m.removeFromParent();
+    lot.tableSpots = [];
+    if (!this.owns(lot.id)) return;
     const south = lot.face === 'south';
-    const fz = south ? lot.z1 : lot.z0, s = south ? 1 : -1;
+    const fz = south ? lot.z1 : lot.z0, s = south ? 1 : -1, mx = (lot.x0 + lot.x1) / 2;
     const top = std({ color: '#c42a22' }), leg = std({ color: '#222' });
-    for (const dx of [-2.2, 2.2]) {
-      const x = (lot.x0 + lot.x1) / 2 + dx, z = fz - s * 2.4;
-      box(0.8, 0.04, 0.8, top, x, 0.76, z, lot.extras);
-      box(0.06, 0.74, 0.06, leg, x, 0.37, z, lot.extras);
-      for (const cz of [-0.6, 0.6]) box(0.4, 0.45, 0.4, leg, x, 0.23, z + cz, lot.extras);
+    for (const t0 of this.game.save?.layouts?.[lot.id] ?? defaultTables(lot.id)) {
+      const t = clampTable(lot, t0);
+      const x = mx + t.dx * s, z = fz - s * t.d;
+      box(0.8, 0.04, 0.8, top, x, 0.76, z, lot.tables);
+      box(0.06, 0.74, 0.06, leg, x, 0.37, z, lot.tables);
+      for (const cz of [-0.6, 0.6]) box(0.4, 0.45, 0.4, leg, x, 0.23, z + cz, lot.tables);
+      lot.tableSpots.push({ x, z });
     }
   }
 
@@ -169,6 +180,7 @@ export class Shops {
     swap(lot.front, textSignTexture(b.name, ours ? "a MO'NELISA business" : b.kind, b.sign, '#ffffff'));
     swap(lot.sign, textSignTexture(ours ? 'Yours!' : 'OPEN', ours ? `earns ${money(b.income)} a day` : 'talk to the owner (E)', b.sign, '#ffffff'));
     lot.awning.visible = ours;
+    this.placeTables(lot);
     if (lot.extras.children.length) return;
     const south = lot.face === 'south';
     const fz = south ? lot.z1 : lot.z0, bz = south ? lot.z0 : lot.z1, s = south ? 1 : -1;

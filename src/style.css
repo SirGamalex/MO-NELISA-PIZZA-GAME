@@ -137,3 +137,6 @@ body.in-menu #app, body.in-menu #hud { visibility: hidden; }
 
 .owner-says { color: #ffd27a; font-size: 0.95em; }
 .crew-line { flex-basis: 100%; margin: 4px 0; }
+.panel.tables canvas { background: #f6efe4; border-radius: 8px; max-width: 100%; touch-action: none; cursor: grab; }
+.tables-pick button.picked { background: #c41e1e; color: #fff; }
+.tables-hint { font-size: 0.9em; color: #6a5040; margin: 4px 0; }

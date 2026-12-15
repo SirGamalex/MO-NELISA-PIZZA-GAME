@@ -7,6 +7,7 @@ import { Customers, setTalk } from './customers.js';
 import { Talk } from './talk.js';
 import { Kids } from './kids.js';
 import { Branches } from './branches.js';
+import { TableEditor } from './tables.js';
 import { Shops } from './shops.js';
 import { Cities } from './cities.js';
 import { buildTown } from './town.js';
@@ -55,6 +56,7 @@ export class Game {
     this.kids = new Kids(this);
     this.shops = new Shops(this, this.lots);
     this.branches = new Branches(this);
+    this.tableEditor = new TableEditor(this);
     this.cities = new Cities(this, this.townGroup);
     this.daylight = new Daylight(this.scene, this.room.props);
     this.customers.onOrdered = (o) => this.orders.printDine(o);
@@ -629,6 +631,7 @@ export class Game {
     });
     on('btn-next', () => this.startDay());
     on('btn-cities', () => this.cities.show(document.getElementById('summary')));
+    on('btn-tables', () => this.tableEditor.show(document.getElementById('summary')));
     on('btn-cities-pause', () => this.cities.show(document.getElementById('pause')));
     on('tut-finish', () => this.endTutorial(true));
     on('tut-skip', () => this.endTutorial(true));

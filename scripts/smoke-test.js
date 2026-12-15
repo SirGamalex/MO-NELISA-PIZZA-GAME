@@ -244,6 +244,18 @@ const day = await page.evaluate(`(async () => { ${helpers}
   const brLine = g.branches.dailyIncome();
   log.push('second shop: crew ' + g.branches.crew('brick') + ', workers standing ' + (g.branches.crews.brick || []).length + ', ' + JSON.stringify(brLine));
   if (g.branches.crew('brick') !== 2 || !(g.branches.sales.brick > 0)) throw new Error('second shop crew/customers did not work');
+  // rearrange the catering hall's tables from the end-of-day screen: add one, drag one, customers sit at them
+  g.tableEditor.show(null);
+  g.tableEditor.lotId = 'brick';
+  g.tableEditor.add();
+  const tl = g.tableEditor.tablesFor('brick');
+  g.tableEditor.set([{ dx: -5, d: 3 }, ...tl.slice(1)]);
+  g.tableEditor.close();
+  const brickLot = g.shops.lots.find((l) => l.id === 'brick');
+  let sat = false;
+  for (let i = 0; i < 1600 && !sat; i++) { g.branches.update(0.25); sat = g.branches.people.some((p) => p.state === 'sit' && !p.path.length); }
+  log.push('tables: ' + JSON.stringify(g.save.layouts.brick) + ', meshes ' + brickLot.tables.children.length + ', someone sat ' + sat);
+  if (g.save.layouts.brick.length !== 3 || brickLot.tableSpots.length !== 3 || !sat) throw new Error('rearranging tables did not work');
   // open a location in New York City, work a day there (city outside), then go home
   // a working neighbour: buy an energy drink, then haggle for it
   const biz = g.shops.lots.find((l) => l.id === 'pharmacy');
