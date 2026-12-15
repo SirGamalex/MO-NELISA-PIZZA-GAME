@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { textSignTexture } from './textures.js';
 import { askingPrice, offerAmounts, makeOffer, walkedAway, lastWords } from './haggle.js';
 import { BRANCH_WAGE } from './branches.js';
-import { defaultTables, clampTable } from './tables.js';
+import { defaultTables, clampTable, chairOffsets } from './tables.js';
 import { money } from './data.js';
 
 export const PROPERTIES = {
@@ -178,8 +178,10 @@ export class Shops {
       const x = mx + t.dx * s, z = fz - s * t.d;
       box(0.8, 0.04, 0.8, top, x, 0.76, z, lot.tables);
       box(0.06, 0.74, 0.06, leg, x, 0.37, z, lot.tables);
-      for (const cz of [-0.6, 0.6]) box(0.4, 0.45, 0.4, leg, x, 0.23, z + cz, lot.tables);
-      lot.tableSpots.push({ x, z });
+      // chairs follow the table's turn (plan dx/d -> world x/z)
+      const chairs = chairOffsets(t.rot).map(([cx, cd]) => ({ x: x + cx * s, z: z - s * cd }));
+      for (const c of chairs) box(0.4, 0.45, 0.4, leg, c.x, 0.23, c.z, lot.tables);
+      lot.tableSpots.push({ x, z, chairs });
     }
   }
 

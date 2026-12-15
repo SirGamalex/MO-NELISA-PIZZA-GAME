@@ -137,8 +137,8 @@ export class Branches {
       if (spots.length && Math.random() < 0.5) {
         const t = spots[(Math.random() * spots.length) | 0];
         p.seat = t;
-        const s = p.lot.face === 'south' ? 1 : -1;
-        p.path = [new THREE.Vector3(t.x, 0, t.z + 0.6 * s)];
+        const ch = t.chairs?.[(Math.random() * t.chairs.length) | 0] || { x: t.x, z: t.z + 0.6 };
+        p.path = [new THREE.Vector3(ch.x, 0, ch.z)];
         p.state = 'sit';
         p.wait = 8 + Math.random() * 8;
         return;
@@ -148,7 +148,7 @@ export class Branches {
       return;
     }
     if (p.state === 'sit') {
-      p.mesh.rotation.y = p.lot.face === 'south' ? Math.PI : 0; // face the table
+      if (p.seat) p.mesh.rotation.y = Math.atan2(p.seat.x - p.mesh.position.x, p.seat.z - p.mesh.position.z); // face the table
       p.mesh.position.y = -0.32; // sitting on the stool
       p.wait -= dt;
       if (p.wait > 0) return;

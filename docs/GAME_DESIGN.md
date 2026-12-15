@@ -158,7 +158,7 @@ Gama (2026-12-15): you can do the waiter's job too. Look at a diner waiting by t
 
 ## Rearranging tables in your other shops
 
-Gama (2026-12-15): at the end of every day, press **Rearrange tables** on the end-of-day screen. Pick one of the shops you own in Point Lookout and drag its tables around a top-down plan (front door at the bottom, counter at the top). You can add up to 6 tables, remove them, or reset. About half of that shop's customers sit at a free table for a bit before leaving. The pizzeria's own dining room stays a copy of the real one and can't be rearranged.
+Gama (2026-12-15): at the end of every day, press **Rearrange tables** on the end-of-day screen. Pick one of the shops you own in Point Lookout and drag its tables around a top-down plan (front door at the bottom, counter at the top). You can add up to 6 tables, remove them, or reset. Click a table and press Turn 90° (or R) to turn it 90°, 180°, 270° or all the way round (360° = back to the start); the chairs turn with it. About half of that shop's customers sit at a free table for a bit before leaving. The pizzeria's own dining room stays a copy of the real one and can't be rearranged.
 
 ## Little towns next to the big cities
 

@@ -260,6 +260,12 @@ const day = await page.evaluate(`(async () => { ${helpers}
   g.tableEditor.add();
   const tl = g.tableEditor.tablesFor('brick');
   g.tableEditor.set([{ dx: -5, d: 3 }, ...tl.slice(1)]);
+  g.tableEditor.selected = 0; g.tableEditor.turn(); // 90°
+  const turned = g.save.layouts.brick[0].rot;
+  g.tableEditor.turn(); g.tableEditor.turn(); g.tableEditor.turn(); // 180, 270, 360 = back to 0
+  const fullTurn = g.save.layouts.brick[0].rot;
+  g.tableEditor.turn();
+  if (turned !== 1 || fullTurn !== 0) throw new Error('turning tables did not work');
   g.tableEditor.close();
   const brickLot = g.shops.lots.find((l) => l.id === 'brick');
   let sat = false;

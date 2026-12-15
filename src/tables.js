@@ -17,9 +17,17 @@ export function tableBounds(lot) {
   return { minDx: -W / 2 + side, maxDx: W / 2 - side, minD: 1.2, maxD: D - 2.6 };
 }
 
+// rot: quarter turns (0 = chairs front and back, 1 = 90°, 2 = 180°, 3 = 270°; turning again is 360° = 0)
 export function clampTable(lot, t) {
   const b = tableBounds(lot);
-  return { dx: Math.max(b.minDx, Math.min(b.maxDx, t.dx)), d: Math.max(b.minD, Math.min(b.maxD, t.d)) };
+  return { dx: Math.max(b.minDx, Math.min(b.maxDx, t.dx)), d: Math.max(b.minD, Math.min(b.maxD, t.d)), rot: ((t.rot | 0) % 4 + 4) % 4 };
+}
+
+// where the two chairs of a table go, in plan metres (dx, d), for its turn
+export function chairOffsets(rot) {
+  const k = ((rot | 0) % 4 + 4) % 4;
+  // 0: chairs toward the door and the counter; 90°: left/right; 180° and 270° are the same chairs swapped
+  return k % 2 === 0 ? [[0, -0.6], [0, 0.6]] : [[-0.6, 0], [0.6, 0]];
 }
 
 export class TableEditor {
@@ -44,9 +52,9 @@ export class TableEditor {
     el.id = 'tables-panel';
     el.innerHTML = `<div class="panel tables"><h2>Rearrange tables</h2>
       <p class="tables-pick buttons"></p>
-      <p class="tables-hint">Drag a table to move it. The front door is at the bottom, the counter at the top.</p>
+      <p class="tables-hint">Drag a table to move it. Click one, then Turn 90° (or press R) to turn it 90°, 180°, 270° or all the way round. The front door is at the bottom, the counter at the top.</p>
       <canvas width="420" height="300"></canvas>
-      <div class="buttons"><button class="tables-add">Add a table</button><button class="tables-remove">Remove a table</button><button class="tables-reset">Reset</button></div>
+      <div class="buttons"><button class="tables-turn">Turn 90°</button><button class="tables-add">Add a table</button><button class="tables-remove">Remove a table</button><button class="tables-reset">Reset</button></div>
       <div class="buttons"><button class="big tables-done">Done</button></div></div>`;
     document.body.appendChild(el);
     this.canvas = el.querySelector('canvas');
@@ -55,6 +63,8 @@ export class TableEditor {
       if (b?.dataset.lot) { this.lotId = b.dataset.lot; this.render(); }
     });
     el.querySelector('.tables-add').addEventListener('click', () => this.add());
+    el.querySelector('.tables-turn').addEventListener('click', () => this.turn());
+    addEventListener('keydown', (e) => { if (e.code === 'KeyR' && el.style.display === 'flex') this.turn(); });
     el.querySelector('.tables-remove').addEventListener('click', () => this.remove());
     el.querySelector('.tables-reset').addEventListener('click', () => this.set(defaultTables(this.lotId)));
     el.querySelector('.tables-done').addEventListener('click', () => this.close());
@@ -63,12 +73,12 @@ export class TableEditor {
       const p = this.toPlan(e);
       const list = this.tablesFor(this.lotId);
       this.drag = list.findIndex((t) => Math.hypot(t.dx - p.dx, t.d - p.d) < 0.6);
-      if (this.drag >= 0) c.setPointerCapture(e.pointerId);
+      if (this.drag >= 0) { this.selected = this.drag; c.setPointerCapture(e.pointerId); this.render(); }
     });
     c.addEventListener('pointermove', (e) => {
       if (this.drag < 0) return;
       const list = [...this.tablesFor(this.lotId)];
-      list[this.drag] = clampTable(this.lot(), this.toPlan(e));
+      list[this.drag] = clampTable(this.lot(), { ...this.toPlan(e), rot: list[this.drag].rot });
       this.set(list, false);
     });
     c.addEventListener('pointerup', () => { if (this.drag >= 0) { this.drag = -1; this.set(this.tablesFor(this.lotId)); } });
@@ -95,7 +105,7 @@ export class TableEditor {
 
   set(list, save = true) {
     const s = this.game.save;
-    s.layouts = { ...(s.layouts || {}), [this.lotId]: list.map((t) => ({ dx: +t.dx.toFixed(2), d: +t.d.toFixed(2) })) };
+    s.layouts = { ...(s.layouts || {}), [this.lotId]: list.map((t) => ({ dx: +t.dx.toFixed(2), d: +t.d.toFixed(2), rot: ((t.rot | 0) % 4 + 4) % 4 })) };
     if (save) { this.game.persist(); this.game.shops.dress(this.lot()); }
     this.render();
   }
@@ -109,6 +119,16 @@ export class TableEditor {
       if (list.every((t) => Math.hypot(t.dx - dx, t.d - d) > 1.3)) return this.set([...list, { dx, d }]);
     }
     this.set([...list, { dx: 0, d: (b.minD + b.maxD) / 2 }]);
+  }
+
+  // turn the picked table a quarter turn (the last one added if none is picked)
+  turn() {
+    const list = [...this.tablesFor(this.lotId)];
+    if (!list.length) return;
+    const i = this.selected != null && this.selected < list.length ? this.selected : list.length - 1;
+    this.selected = i;
+    list[i] = { ...list[i], rot: ((list[i].rot | 0) + 1) % 4 };
+    this.set(list);
   }
 
   remove() {
@@ -139,12 +159,16 @@ export class TableEditor {
     ctx.strokeRect(f.ox + (f.W / 2 + b.minDx) * PX, f.oy + (f.D - b.maxD) * PX, (b.maxDx - b.minDx) * PX, (b.maxD - b.minD) * PX);
     ctx.setLineDash([]);
     // tables with chairs
-    for (const t of this.tablesFor(this.lotId)) {
+    this.tablesFor(this.lotId).forEach((t, i) => {
       const x = f.ox + (f.W / 2 + t.dx) * PX, y = f.oy + (f.D - t.d) * PX;
       ctx.fillStyle = '#222';
-      for (const cy of [-0.6, 0.6]) ctx.fillRect(x - 0.2 * PX, y + cy * PX - 0.2 * PX, 0.4 * PX, 0.4 * PX);
+      for (const [cx, cd] of chairOffsets(t.rot)) ctx.fillRect(x + cx * PX - 0.2 * PX, y - cd * PX - 0.2 * PX, 0.4 * PX, 0.4 * PX);
       ctx.fillStyle = '#c42a22'; ctx.fillRect(x - 0.4 * PX, y - 0.4 * PX, 0.8 * PX, 0.8 * PX);
-    }
+      if (i === this.selected) { ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 3; ctx.strokeRect(x - 0.5 * PX, y - 0.5 * PX, PX, PX); }
+      // a little mark showing which way it's turned
+      ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${((t.rot | 0) % 4) * 90}°`, x, y + 3);
+    });
     this.panel.querySelector('.tables-add').disabled = this.tablesFor(this.lotId).length >= MAX_TABLES;
   }
 
