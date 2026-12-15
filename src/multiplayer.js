@@ -64,6 +64,7 @@ export class Multiplayer {
       this.addRemote(from, d.name);
       this.net.send('welcome', { host: this.myName, players: [...this.remotes].map(([id, r]) => ({ id, name: r.name })) }, from);
       this.sendKitchen(from);
+      this.heldKey = null;
       this.game.hud.toast(`${d.name} joined your shop!`, 'good');
       this.render();
     });
@@ -208,6 +209,7 @@ export class Multiplayer {
       this.mode = 'guest';
       this.hostId = from;
       this.addRemote(from, d.host);
+      this.heldKey = null;
       this.enterGuestMode();
       this.game.hud.toast(`You joined ${d.host}'s shop!`, 'good');
       this.render();
@@ -229,13 +231,21 @@ export class Multiplayer {
       if (!r) return;
       r.to.set(p.x, 0, p.z);
       r.ry = p.r;
-      r.held.visible = !!p.h;
+      r.held.visible = !!p.h && !r.pie;
       if (p.n && p.n !== r.name) this.renameRemote(r, p.n);
+    });
+    this.net.on('held', (d, from) => {
+      const r = this.remotes.get(from);
+      if (!r) return;
+      r.pie?.dispose(); r.pie = null;
+      if (d) { r.pie = deserializePie(d); r.pie.group.scale.setScalar(0.45); r.pie.group.position.set(0, 1.0, 0.35); r.mesh.add(r.pie.group); }
+      r.held.visible = false;
     });
     this.net.onLeave((id) => {
       const r = this.remotes.get(id);
       if (!r) return;
       this.game.hud.toast(`${r.name} left.`, 'bad');
+      r.pie?.dispose();
       r.mesh.removeFromParent();
       this.remotes.delete(id);
       if (this.guest && id === this.hostId) { this.game.hud.toast('The host left. Back to your own shop.', 'bad'); this.leave(); }
@@ -363,6 +373,11 @@ export class Multiplayer {
       this.poseT = 0.1;
       const c = this.game.camera, dir = new THREE.Vector3();
       c.getWorldDirection(dir);
+      // what you're carrying: the real pie, sent when it changes
+      const h = this.game.held, hk = h ? `${h.id}:${h.kind}:${h.pieceList?.length || 0}:${h.cuts?.length || 0}:${h.baked ? 1 : 0}:${h.stretchDone ? 1 : 0}` : '';
+      this.heldT = (this.heldT || 0) - 0.1;
+      if (hk !== this.heldKey && (this.heldT <= 0 || !h)) { this.heldKey = hk; this.heldT = 1; // at most once a second while you're adding toppings
+        this.net.send('held', h?.kind === 'pie' ? serializePie(h) : null); }
       this.net.send('pose', { x: +c.position.x.toFixed(2), z: +c.position.z.toFixed(2), r: +Math.atan2(dir.x, dir.z).toFixed(2), h: this.game.held ? 1 : 0, n: this.myName });
     }
     if (this.host) {

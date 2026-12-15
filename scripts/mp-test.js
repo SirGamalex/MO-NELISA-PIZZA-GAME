@@ -96,6 +96,12 @@ await b.evaluate(() => window.__game.shelf.put(1));
 await tick(20);
 const onShelf = await a.evaluate(() => { const p = window.__game.shelf.slots[1]; return p ? p.targetPizzaId : null; });
 const guestShelf = await b.evaluate(() => !!window.__game.shelf.slots[1]);
+// the host picks it up: the guest sees the real pie in the host's hands
+await a.evaluate(() => window.__game.shelf.take(1));
+await tick(20);
+const inHands = await b.evaluate(() => { const r = [...window.__game.mp.remotes.values()][0]; return r?.pie ? r.pie.pieceList.length : 0; });
+console.log('guest sees the pie in the host\'s hands:', inHands, 'toppings');
+if (!inHands) throw new Error('guest does not see the pie the host is carrying');
 console.log('shared oven: host has', JSON.stringify(inOven), '| guest sees bake', guestSees, '| guest pulled', JSON.stringify(pulled), '| host deck still full', hostDeck, '| on host shelf', onShelf, '| guest sees shelf', guestShelf);
 if (!inOven || inOven.pieces < 1 || guestSees == null || !pulled?.baked || hostDeck || !onShelf || !guestShelf) throw new Error('shared oven/shelf did not work');
 const real = errors.filter((e) => !e.includes('Pointer Lock') && !e.includes('WebSocket connection')); // a few public relays are always down // headless browsers can't lock the mouse
