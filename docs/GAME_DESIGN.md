@@ -164,7 +164,19 @@ Gama (2026-12-15): at the end of every day, press **Rearrange tables** on the en
 
 Gama (2026-12-15): when you work a day in a city, cross the avenue in front of the shop to a little town nearby (NYC: Hoboken, Boston: Brookline, Philadelphia: Collingswood, Chicago: Evanston, Miami: Coral Gables, D.C.: Alexandria, Las Vegas: Henderson, Los Angeles: Santa Monica). Each has three empty storefronts to buy, like Point Lookout's: Gelato ($1,500, $50 a day), Cafe ($2,500, $70) and Catering ($4,000, $110). You can haggle, hire each one a crew, and rearrange its tables. Shop crews everywhere are sized by the storefront (3 to 6).
 
-## Multiplayer limits (planned)
+## Multiplayer (co-op)
 
 Gama (2026-12-15): up to 10 players plus 10 hired workers in one multiplayer shop. A solo city restaurant can still have up to 50 workers (they run it off-screen).
+
+Pause menu → **Play with friends**:
+- **Host with a code (friends only)**: you get a 5-letter code to tell your friends.
+- **Host a public game**: it also shows up in everyone's **Public games** list.
+- **Join**: type a friend's code, or press Join on a public game.
+
+How it works: players connect straight to each other (WebRTC, through the free Trystero library). Free public relays only introduce the players, so there's no server to pay for and no account. The host's game runs the real shop (customers, orders, money, clock). In multiplayer the shop keeps running while you're in the pause menu. A guest's own save isn't touched while they're in someone else's shop; leaving reloads their own game.
+
+Built so far (step 1): hosting, codes, the public list, joining, seeing each other walk around with names over your heads and what you're carrying, and guests seeing the host's customers, tickets, clock and money.
+Next (step 2): guests make pies, serve, and share stations through the host. Then saving the shared game.
+Known limit: some strict home or school networks block direct connections. Fixing that needs a relay (TURN) server, which usually costs money.
+Testing: `npm run mp-test` plays two tabs on one computer; `npm run mp-online` does the same over the real internet.
 

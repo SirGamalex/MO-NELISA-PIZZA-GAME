@@ -13,7 +13,7 @@ const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 const CLOTHES = ['#457b9d', '#e9c46a', '#f4a261', '#90be6d', '#b5838d', '#577590', '#f28482', '#4d908e'];
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
-function person(shirt, skin, apron = false) {
+export function person(shirt, skin, apron = false) {
   const g = new THREE.Group();
   const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.8, 8), lam('#2b2d42'));
   legs.position.y = 0.4; g.add(legs);

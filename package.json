@@ -8,12 +8,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node scripts/validate-data.js && vite build && node scripts/smoke-test.js",
+    "check": "node scripts/validate-data.js && vite build && node scripts/smoke-test.js && node scripts/mp-test.js",
     "validate": "node scripts/validate-data.js",
-    "smoke": "node scripts/smoke-test.js"
+    "smoke": "node scripts/smoke-test.js",
+    "mp-test": "node scripts/mp-test.js",
+    "mp-online": "vite build && node scripts/mp-test.js --online"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "trystero": "^0.27.0"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0",

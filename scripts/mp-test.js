@@ -1,0 +1,78 @@
+// Multiplayer test: two players in two tabs of one browser (the "local" transport, no internet needed).
+// Player 1 hosts a public game, player 2 sees it in the public list, joins with its code, and both
+// see each other walk; player 2 sees player 1's customers and tickets. Fails on any console error.
+import { preview } from 'vite';
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright-core'));
+} catch {
+  console.log('Multiplayer test skipped: playwright-core is not installed (npm install).');
+  process.exit(0);
+}
+
+const server = await preview({ preview: { port: 4327, strictPort: false, open: false }, logLevel: 'silent' });
+// --online uses the real internet relays (needs a normal internet connection) instead of the two-tabs channel
+const online = process.argv.includes('--online');
+const url = server.resolvedUrls.local[0] + (online ? '' : '?net=local');
+let browser;
+try {
+  browser = await chromium.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
+} catch (e) {
+  console.log(`Multiplayer test skipped: could not start Chrome (${e.message.split('\n')[0]}).`);
+  await server.close();
+  process.exit(0);
+}
+const errors = [];
+const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } });
+const open = async (name, clear) => {
+  const page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(name + ': ' + m.text()); });
+  page.on('pageerror', (e) => errors.push(name + ': ' + String(e)));
+  await page.goto(url);
+  if (clear) { await page.evaluate(() => localStorage.clear()); await page.reload(); }
+  await page.waitForFunction(() => window.__game, null, { timeout: 15000 });
+  return page;
+};
+// both players use their own save slot in the same browser
+const a = await open('host', true);
+await a.click('.slot button'); await a.fill('#name-input', 'Hosty'); await a.click('#btn-create');
+const b = await open('guest', false);
+await b.click('#slots .slot:nth-child(2) button');
+await b.fill('#name-input', 'Guesty'); await b.click('#btn-create');
+await a.waitForTimeout(500);
+const prep = `
+  const g = window.__game;
+  g.renderer.setAnimationLoop(null);
+  window.__step = (n) => { const r = g.renderer.render; g.renderer.render = () => {}; try { for (let i = 0; i < n; i++) g.frame(); } finally { g.renderer.render = r; } };
+  g.endTutorial(true); g.pad.active = true;
+`;
+await a.evaluate(prep); await b.evaluate(prep);
+const tick = async (n = 10) => { for (let i = 0; i < n; i++) { await a.evaluate(() => window.__step(1)); await b.evaluate(() => window.__step(1)); await a.waitForTimeout(30); } };
+// guest opens the multiplayer screen first (listens for public games), then the host hosts publicly
+await b.evaluate(() => window.__game.mp.show(null));
+await a.evaluate(() => { const g = window.__game; g.mp.hostGame(true); g.orders.spawn({ type: 'togo', pizzaId: g.orders.menu[0].id }); });
+await tick(online ? 400 : 140); // online: give the relays time to introduce the two players
+const listed = await b.evaluate(() => [...window.__game.mp.publicGames.values()].map((x) => x.name + ':' + x.code));
+const code = await a.evaluate(() => window.__game.mp.code);
+if (!listed.some((x) => x.endsWith(code))) throw new Error('public game did not show up in the list: ' + JSON.stringify(listed));
+await b.evaluate((c) => window.__game.mp.joinGame(c), code);
+await tick(online ? 400 : 40);
+await a.evaluate(() => window.__game.camera.position.set(-4.15, 1.65, -2));
+await b.evaluate(() => window.__game.camera.position.set(-4.15, 1.65, -5));
+await tick(40);
+const A = await a.evaluate(() => { const m = window.__game.mp; return { mode: m.mode, count: m.count, remotes: [...m.remotes.values()].map((r) => r.name + '@' + r.mesh.position.z.toFixed(1)) }; });
+const B = await b.evaluate(() => { const m = window.__game.mp; return { mode: m.mode, count: m.count, remotes: [...m.remotes.values()].map((r) => r.name + '@' + r.mesh.position.z.toFixed(1)), ghosts: m.ghosts.size, tickets: m.tickets.length, clock: m.hostClock, ownCustomers: window.__game.customers.list.length }; });
+console.log('host:', JSON.stringify(A));
+console.log('guest:', JSON.stringify(B));
+if (A.mode !== 'host' || B.mode !== 'guest' || A.count !== 2 || B.count !== 2) throw new Error('players did not connect');
+if (!A.remotes[0]?.startsWith('Guesty@-5') || !B.remotes[0]?.startsWith('Hosty@-2')) throw new Error('players do not see each other in the right place');
+if (B.ghosts < 1 || B.tickets < 1 || !B.clock || B.ownCustomers !== 0) throw new Error('guest does not see the host\'s customers and tickets');
+const real = errors.filter((e) => !e.includes('Pointer Lock') && !e.includes('WebSocket connection')); // a few public relays are always down // headless browsers can't lock the mouse
+if (real.length) throw new Error('console errors:\n' + real.join('\n'));
+console.log(`Multiplayer test OK${online ? ' (over the internet)' : ''}.`);
+await browser.close();
+await server.close();

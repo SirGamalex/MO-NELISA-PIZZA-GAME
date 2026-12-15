@@ -8,6 +8,7 @@ import { Talk } from './talk.js';
 import { Kids } from './kids.js';
 import { Branches } from './branches.js';
 import { TableEditor } from './tables.js';
+import { Multiplayer } from './multiplayer.js';
 import { Shops } from './shops.js';
 import { Cities } from './cities.js';
 import { buildTown } from './town.js';
@@ -57,6 +58,7 @@ export class Game {
     this.shops = new Shops(this, this.lots);
     this.branches = new Branches(this);
     this.tableEditor = new TableEditor(this);
+    this.mp = new Multiplayer(this);
     this.cities = new Cities(this, this.townGroup);
     this.daylight = new Daylight(this.scene, this.room.props);
     this.customers.onOrdered = (o) => this.orders.printDine(o);
@@ -103,6 +105,7 @@ export class Game {
   }
 
   persist() {
+    if (this.mp?.guest) return; // your own save isn't touched while you're in a friend's shop
     store.saveSlot(this.slot, this.save);
   }
 
@@ -633,6 +636,7 @@ export class Game {
     on('btn-cities', () => this.cities.show(document.getElementById('summary')));
     on('btn-tables', () => this.tableEditor.show(document.getElementById('summary')));
     on('btn-cities-pause', () => this.cities.show(document.getElementById('pause')));
+    on('btn-mp', () => this.mp.show(document.getElementById('pause')));
     on('tut-finish', () => this.endTutorial(true));
     on('tut-skip', () => this.endTutorial(true));
     on('btn-skip-tut', () => { this.hud.show('pause', false); this.paused = false; this.endTutorial(true); });
@@ -750,7 +754,9 @@ export class Game {
     for (const a of this.room.animated) a(dt);
     this.handlePad(dt);
     const live = this.mode === 'walk' && !this.paused && (this.player.locked || this.pad.active);
-    const running = this.mode === 'station' || this.mode === 'tween' || (this.mode === 'walk' && !this.paused);
+    // in multiplayer the shop keeps going while you're in the pause menu (your friends are still working)
+    const running = this.mode === 'station' || this.mode === 'tween' || (this.mode === 'walk' && (!this.paused || !!this.mp?.mode));
+    this.mp?.update(dt);
 
     if (this.tween) {
       const tw = this.tween;
@@ -773,11 +779,12 @@ export class Game {
       this.daylight.update(this.orders.minutes());
       this.updateDoor(dt);
       if (!this.tutorial) this.talk.banter(dt, this.workers.list, this.customers.list);
-      this.workers.update(dt * this.shops.crewBoost);
-      if (!this.tutorial) this.kids.update(dt, this.people());
-      if (!this.tutorial) this.branches.update(dt);
+      const guest = this.mp.guest; // in a friend's shop: their game runs the customers and workers
+      if (!guest) this.workers.update(dt * this.shops.crewBoost);
+      if (!this.tutorial && !guest) this.kids.update(dt, this.people());
+      if (!this.tutorial && !guest) this.branches.update(dt);
       this.tutorial?.update(dt);
-      if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();
+      if (!this.tutorial && !guest && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();
     }
 
     if (live) {
@@ -803,8 +810,13 @@ export class Game {
     if (this.uiTimer <= 0 && this.mode !== 'title') {
       this.uiTimer = 0.2;
       const closing = this.orders.dayOver && !this.tutorial ? ' · closing' : '';
-      this.hud.top(this.tutorial ? 'Tutorial' : `Day ${this.orders.day}`, this.orders.clock() + closing, this.save.money, this.save.name, this.workers.list.length);
-      this.hud.tickets(this.orders.list.filter((o) => o.status === 'open' || o.status === 'register' || o.status === 'seating' || (o.needsCup && o.status !== 'gone')));
+      if (this.mp.guest) {
+        this.hud.top(`${this.mp.count} players`, this.mp.hostClock, this.mp.hostMoney, this.save.name, 0);
+        this.hud.tickets(this.mp.tickets);
+      } else {
+        this.hud.top(this.tutorial ? 'Tutorial' : `Day ${this.orders.day}`, this.orders.clock() + closing, this.save.money, this.save.name, this.workers.list.length);
+        this.hud.tickets(this.orders.list.filter((o) => o.status === 'open' || o.status === 'register' || o.status === 'seating' || (o.needsCup && o.status !== 'gone')));
+      }
       this.hud.oven(this.oven.decks);
       if (this.active) {
         const sig = this.active.tools().map((t) => t.label + t.disabled + t.active).join('|');

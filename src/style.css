@@ -142,3 +142,8 @@ body.in-menu #app, body.in-menu #hud { visibility: hidden; }
 .tables-hint { font-size: 0.9em; color: #6a5040; margin: 4px 0; }
 .crew-btns { display: flex; gap: 4px; margin-top: 4px; justify-content: flex-end; }
 .crew-btns button { padding: 2px 8px; min-width: 0; }
+.panel.mp { max-width: 600px; }
+.mp-body { text-align: left; max-height: 56vh; overflow-y: auto; }
+.mp-body h3 { margin: 12px 0 4px; color: #7a1a14; }
+.mp-codebig { font-size: 44px; font-weight: 800; letter-spacing: 8px; text-align: center; color: #c41e1e; margin: 6px 0; }
+.mp-code { width: 120px; font-size: 20px; text-transform: uppercase; letter-spacing: 4px; padding: 6px; }
