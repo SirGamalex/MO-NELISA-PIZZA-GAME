@@ -71,6 +71,17 @@ console.log('guest:', JSON.stringify(B));
 if (A.mode !== 'host' || B.mode !== 'guest' || A.count !== 2 || B.count !== 2) throw new Error('players did not connect');
 if (!A.remotes[0]?.startsWith('Guesty@-5') || !B.remotes[0]?.startsWith('Hosty@-2')) throw new Error('players do not see each other in the right place');
 if (B.ghosts < 1 || B.tickets < 1 || !B.clock || B.ownCustomers !== 0) throw new Error('guest does not see the host\'s customers and tickets');
+// step 2: the guest works in the host's shop. Ring up the take-out customer, serve it, seat a diner.
+await a.evaluate(() => { const g = window.__game; g.orders.spawn({ type: 'dine', pizzaId: g.orders.menu[0].id }); for (let i = 0; i < 300; i++) g.customers.update(0.1, g.camera); });
+await tick(20);
+const rang = await b.evaluate(() => { const g = window.__game; const o = g.orders.atRegister[0]; if (!o) return null; g.orders.ringUp(o); return o.id; });
+await tick(20);
+const served = await b.evaluate((id) => { const g = window.__game; const o = g.orders.list.find((x) => x.id === id); if (!o || o.status !== 'open') return 'not open: ' + o?.status; g.orders.complete(o, 0, 3, 3); return 'ok'; }, rang);
+const seated = await b.evaluate(() => { const g = window.__game; const t = g.mp.dinerTargets().find((x) => x.state === 'host'); if (!t) return null; g.helpDiner(t); return t.ghostId; });
+await tick(20);
+const H = await a.evaluate(([rid, sid]) => { const g = window.__game; const o = g.orders.list.find((x) => x.id === rid); const c = g.customers.list.find((x) => x.order.id === sid); return { status: o?.status, money: g.save.money, diner: c?.state }; }, [rang, seated]);
+console.log('guest rang up #' + rang + ', serve ' + served + ', seated #' + seated + ' -> host sees', JSON.stringify(H));
+if (rang == null || served !== 'ok' || H.status !== 'done' || !(H.money > 0) || seated == null || H.diner === 'host') throw new Error('guest actions did not reach the host\'s shop');
 const real = errors.filter((e) => !e.includes('Pointer Lock') && !e.includes('WebSocket connection')); // a few public relays are always down // headless browsers can't lock the mouse
 if (real.length) throw new Error('console errors:\n' + real.join('\n'));
 console.log(`Multiplayer test OK${online ? ' (over the internet)' : ''}.`);

@@ -64,8 +64,41 @@ export class Multiplayer {
       this.game.hud.toast(`${d.name} joined your shop!`, 'good');
       this.render();
     });
+    this.net.on('do', (d) => this.handleIntent(d));
     if (isPublic) this.openLobby(true);
     this.render();
+  }
+
+  // a guest did something in the shop: do it for real here (the host's game is the real shop)
+  handleIntent(d) {
+    const g = this.game, o = g.orders.list.find((x) => x.id === d.id);
+    const who = d.n || 'A friend';
+    if (d.type === 'ringUp' && o?.status === 'register') { g.orders.ringUp(o); g.hud.toast(`${who} rang up #${o.id}.`, 'good'); }
+    else if (d.type === 'cup' && o?.needsCup) g.orders.giveCup(o, who);
+    else if (d.type === 'complete' && o?.status === 'open') {
+      const pay = Math.max(0, Math.min(200, +d.pay || 0)), tip = Math.max(0, Math.min(100, +d.tip || 0)), stars = Math.max(0, Math.min(3, d.stars | 0));
+      g.orders.complete(o, pay, tip, stars, !!d.delivered);
+      g.addMoney(pay + tip);
+      g.audio?.cash();
+      g.hud.toast(`${who} served #${o.id} ${'★'.repeat(stars)}`, 'good');
+    } else if (d.type === 'seat' || d.type === 'menu') {
+      const c = g.customers.list.find((x) => x.order.id === d.id);
+      if (c && ((d.type === 'seat' && c.state === 'host') || (d.type === 'menu' && c.state === 'seated' && !c.hasMenu))) {
+        if (d.type === 'seat') g.customers.seat(c); else g.customers.giveMenu(c);
+        g.hud.toast(`${who} ${d.type === 'seat' ? 'seated' : 'handed a menu to'} #${d.id}.`, 'good');
+      }
+    }
+  }
+
+  // guest: ask the host's game to do something
+  intent(type, o, extra = {}) {
+    if (!this.guest) return;
+    this.net.send('do', { type, id: o.id, n: this.myName, ...extra }, this.hostId);
+  }
+
+  // guest: the host's diners you can seat or hand a menu (looks like a customer to findDiner)
+  dinerTargets() {
+    return [...this.ghosts.entries()].map(([id, gh]) => ({ ghostId: id, group: gh.mesh, state: gh.state, hasMenu: gh.hasMenu, order: { id, status: gh.status } }));
   }
 
   // ---------- joining ----------
@@ -151,6 +184,18 @@ export class Multiplayer {
     this.hostClock = w.clock;
     this.hostMoney = w.money;
     this.tickets = w.tickets.map((o) => ({ ...o, patience: o.patience < 0 ? Infinity : o.patience, customer: { state: o.cs, hasMenu: o.cm } }));
+    // mirror the host's orders locally so your stations (register, box, plate, slice case) can use them
+    const list = this.game.orders.list, ids = new Set();
+    for (const t of this.tickets) {
+      ids.add(t.id);
+      let o = list.find((x) => x.id === t.id);
+      if (!o) { o = { id: t.id, mirror: true, paid: 0 }; list.push(o); }
+      if (o.status === 'pending' && t.status === 'register') continue; // waiting for the host to ring it up
+      if (o.status === 'done') continue; // you just served it; the host will drop it from the list
+      Object.assign(o, { type: t.type, pizzaId: t.pizzaId, soda: t.soda, status: t.status, needsCup: o.needsCup === false && t.needsCup ? false : t.needsCup, timeLeft: t.timeLeft, patience: t.patience, customer: t.customer });
+    }
+    for (const o of list) if (o.mirror && !ids.has(o.id)) o.status = 'gone';
+    this.game.orders.list = list.filter((o) => !(o.mirror && o.status === 'gone'));
     const seen = new Set();
     for (const c of w.customers) {
       seen.add(c.id);
@@ -163,6 +208,7 @@ export class Multiplayer {
       }
       gh.to.set(c.x, c.y || 0, c.z);
       gh.mesh.rotation.y = c.r;
+      gh.state = c.s; gh.hasMenu = c.m; gh.status = c.st;
     }
     for (const [id, gh] of this.ghosts) if (!seen.has(id)) { gh.mesh.removeFromParent(); this.ghosts.delete(id); }
   }
@@ -173,7 +219,7 @@ export class Multiplayer {
     return {
       clock: g.orders.clock(),
       money: g.save.money,
-      customers: g.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ id: c.order.id, x: +c.group.position.x.toFixed(2), z: +c.group.position.z.toFixed(2), y: +c.group.position.y.toFixed(2), r: +c.group.rotation.y.toFixed(2) })),
+      customers: g.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ id: c.order.id, x: +c.group.position.x.toFixed(2), z: +c.group.position.z.toFixed(2), y: +c.group.position.y.toFixed(2), r: +c.group.rotation.y.toFixed(2), s: c.state, m: !!c.hasMenu, st: c.order.status })),
       tickets: g.orders.list.filter((o) => o.status === 'open' || o.status === 'register' || o.status === 'seating').map((o) => ({ id: o.id, type: o.type, pizzaId: o.pizzaId, soda: o.soda, status: o.status, needsCup: o.needsCup, timeLeft: o.timeLeft, patience: o.patience === Infinity ? -1 : o.patience, cs: o.customer?.state, cm: !!o.customer?.hasMenu })),
     };
   }

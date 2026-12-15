@@ -176,7 +176,8 @@ Pause menu → **Play with friends**:
 How it works: players connect straight to each other (WebRTC, through the free Trystero library). Free public relays only introduce the players, so there's no server to pay for and no account. The host's game runs the real shop (customers, orders, money, clock). In multiplayer the shop keeps running while you're in the pause menu. A guest's own save isn't touched while they're in someone else's shop; leaving reloads their own game.
 
 Built so far (step 1): hosting, codes, the public list, joining, seeing each other walk around with names over your heads and what you're carrying, and guests seeing the host's customers, tickets, clock and money.
-Next (step 2): guests make pies, serve, and share stations through the host. Then saving the shared game.
+Step 2 (built): guests work in the host's shop. They ring up customers at the register, hand out cups, make and serve pies (boxed, plated or slices), and seat diners / hand out menus. Each action is sent to the host's game, which does it for real, so the money and customers stay in one place. A pie a guest is making only shows on their own screen for now.
+Next (step 3): see each other's pies and use the same oven decks and shelf; save the shared game.
 Known limit: some strict home or school networks block direct connections. Fixing that needs a relay (TURN) server, which usually costs money.
 Testing: `npm run mp-test` plays two tabs on one computer; `npm run mp-online` does the same over the real internet.
 

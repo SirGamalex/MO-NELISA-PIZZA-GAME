@@ -54,6 +54,7 @@ export class Orders {
   }
 
   update(dt) {
+    if (this.game.mp?.guest) return; // in a friend's shop their game runs the orders
     if (this.auto) {
       this.time += dt;
       if (!this.dayOver) {
@@ -137,6 +138,7 @@ export class Orders {
 
   // ring up a counter customer: they pay now and wait for their food
   ringUp(o) {
+    if (this.game.mp?.guest) { this.game.mp.intent('ringUp', o); o.status = 'pending'; return; } // the host's game rings it up
     const price = orderPrice(o);
     o.paid = price;
     if (o.type === 'soda') {
@@ -205,7 +207,7 @@ export class Orders {
 
   // a seated guest read the menu and ordered: the ticket prints
   printDine(o) {
-    if (o.status !== 'seating') return;
+    if (o.status !== 'seating' || this.game.mp?.guest) return;
     o.status = 'open';
     this.addTicket(o);
     this.game.hud.toast(`Dining room ticket: ${item(o.pizzaId).name}`);
@@ -215,6 +217,7 @@ export class Orders {
   // hand a paid soda customer their empty cup; they go fill it at the fountain
   giveCup(o, by) {
     if (!o.needsCup) return;
+    if (this.game.mp?.guest) { this.game.mp.intent('cup', o); o.needsCup = false; return; }
     o.needsCup = false;
     const c = o.customer;
     if (c && c.state !== 'leaving') this.game.customers.toCounter(c);
@@ -238,6 +241,7 @@ export class Orders {
 
   // pay: money for this order now (dining room pays on delivery), tip: extra
   complete(o, pay, tip, stars, delivered = false) {
+    if (this.game.mp?.guest) { this.game.mp.intent('complete', o, { pay, tip, stars, delivered }); o.status = 'done'; return; }
     o.status = 'done';
     this.stats.served++;
     // MO'NELISA Gelato: customers add dessert to pies and knots

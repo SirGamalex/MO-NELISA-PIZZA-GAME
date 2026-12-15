@@ -445,7 +445,7 @@ export class Game {
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
     let best = null, bestAng = 0.6;
-    for (const c of this.customers.list) {
+    for (const c of this.mp.guest ? this.mp.dinerTargets() : this.customers.list) {
       const wants = c.state === 'host' ? 'seat' : c.state === 'seated' && c.order.status === 'seating' && !c.hasMenu ? 'menu' : null;
       if (!wants) continue;
       const to = c.group.position.clone().setY(1.1).sub(this.camera.position);
@@ -458,6 +458,11 @@ export class Game {
   }
 
   helpDiner(c) {
+    if (c.ghostId != null) { // a customer in a friend's shop: their game seats them / gives the menu
+      this.mp.intent(c.state === 'host' ? 'seat' : 'menu', { id: c.ghostId });
+      this.hud.toast(c.state === 'host' ? 'You seated them.' : 'You handed them a menu.', 'good');
+      return;
+    }
     if (c.state === 'host') {
       if (!this.customers.seat(c)) { this.hud.toast('Every table is full. They have to wait.', 'bad'); return; }
       this.hud.toast(`Seated #${c.order.id}. Now bring them a menu.`, 'good');
