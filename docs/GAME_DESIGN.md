@@ -193,3 +193,6 @@ Testing: `npm run mp-test` plays two tabs on one computer; `npm run mp-online` d
 - A Settings tab on the main page (and in the pause menu) with: your name, music volume, sound effects volume, graphics quality (Low/Medium/High: sharpness and draw distance), field of view, mouse sensitivity, controller look speed. Saved for the whole game (localStorage `monelisa-settings`), not per save.
 - New game asks your name (filled in from Settings) and saves it to Settings. That name is what friends see in Play with friends, which also shows "You'll show up as …" with a Change name button.
 - Background music: an original light accordion/mandolin-style loop made in code (src/audio.js Music), starts after your first click or key press.
+
+## Join from the main menu (Gama, 2026-12-15)
+- The main menu has "Join a friend's game": your name + the 5-letter code + Join. You visit their shop without using a save slot; leaving takes you back to the main menu.

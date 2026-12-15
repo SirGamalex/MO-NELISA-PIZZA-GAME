@@ -104,6 +104,17 @@ console.log('guest sees the pie in the host\'s hands:', inHands, 'toppings');
 if (!inHands) throw new Error('guest does not see the pie the host is carrying');
 console.log('shared oven: host has', JSON.stringify(inOven), '| guest sees bake', guestSees, '| guest pulled', JSON.stringify(pulled), '| host deck still full', hostDeck, '| on host shelf', onShelf, '| guest sees shelf', guestShelf);
 if (!inOven || inOven.pieces < 1 || guestSees == null || !pulled?.baked || hostDeck || !onShelf || !guestShelf) throw new Error('shared oven/shelf did not work');
+// a third friend joins straight from the main menu with the code (no save slot needed)
+const c = await open('menu-guest', false);
+await c.fill('#join-name', 'Menuy'); await c.fill('#join-code', code.toLowerCase()); await c.click('#btn-join-title');
+await c.evaluate(`(() => { const g = window.__game; g.renderer.setAnimationLoop(null); g.pad.active = true;
+  window.__step = (n) => { const r = g.renderer.render; g.renderer.render = () => {}; try { for (let i = 0; i < n; i++) g.frame(); } finally { g.renderer.render = r; } }; })()`);
+for (let i = 0; i < (online ? 400 : 60); i++) { await a.evaluate(() => window.__step(1)); await c.evaluate(() => window.__step(1)); await a.waitForTimeout(30); if (await c.evaluate(() => window.__game.mp.mode === 'guest')) break; }
+await tick(10);
+const C = await c.evaluate(() => { const g = window.__game; return { mode: g.mp.mode, slot: g.slot, name: g.mp.myName, mode2: g.mode }; });
+const hostSeesC = await a.evaluate(() => [...window.__game.mp.remotes.values()].map((r) => r.name));
+console.log('joined from the main menu:', JSON.stringify(C), '| host sees', JSON.stringify(hostSeesC));
+if (C.mode !== 'guest' || C.slot !== null || !hostSeesC.includes('Menuy')) throw new Error('joining from the main menu did not work');
 const real = errors.filter((e) => !e.includes('Pointer Lock') && !e.includes('WebSocket connection')); // a few public relays are always down // headless browsers can't lock the mouse
 if (real.length) throw new Error('console errors:\n' + real.join('\n'));
 console.log(`Multiplayer test OK${online ? ' (over the internet)' : ''}.`);

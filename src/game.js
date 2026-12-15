@@ -17,6 +17,7 @@ import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
 import { Sfx, Music } from './audio.js';
 import { loadSettings, storeSettings, cleanName, GRAPHICS } from './settings.js';
+import { validCode } from './net.js';
 import { Pad, BTN } from './gamepad.js';
 import { Tutorial } from './tutorial.js';
 import { Workers, MAX_STAFF, wageFor, ROLES, NAMES, roleName } from './workers.js';
@@ -131,6 +132,24 @@ export class Game {
     return this.settings.name || this.save?.name || 'Pizza Maker';
   }
 
+  // the main menu's "Join a friend's game": you visit their shop without using one of your save slots
+  joinFromTitle() {
+    const codeEl = document.getElementById('join-code'), nameEl = document.getElementById('join-name');
+    const code = String(codeEl.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!validCode(code)) { this.hud.toast('Type the 5-letter code your friend sees on their screen.', 'bad'); codeEl.focus(); return; }
+    const name = cleanName(nameEl.value);
+    if (!name) { this.hud.toast('Type your name first (your friends will see it).', 'bad'); nameEl.focus(); return; }
+    if (name !== this.settings.name) { this.settings.name = name; storeSettings(this.settings); }
+    this.slot = null; // a visit: nothing is saved to your own slots
+    this.save = store.newSave(name);
+    this.save.tutorialDone = true;
+    this.visiting = true;
+    this.applySettings();
+    this.startDay();
+    this.mp.joinGame(code);
+    this.hud.toast(`Looking for shop ${code}…`);
+  }
+
   showSettings(prev) {
     this.settingsPrev = prev;
     if (prev) prev.style.display = 'none';
@@ -204,6 +223,8 @@ export class Game {
       }
       el.appendChild(card);
     });
+    const jn = document.getElementById('join-name');
+    if (jn && !jn.value) jn.value = this.settings.name;
     this.hud.show('title', true);
   }
 
@@ -646,6 +667,7 @@ export class Game {
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT') {
         if (e.code === 'Enter' && e.target.id === 'name-input') document.getElementById('btn-create').click();
+        if (e.code === 'Enter' && (e.target.id === 'join-code' || e.target.id === 'join-name')) this.joinFromTitle();
         return;
       }
       if (e.code === 'Tab') e.preventDefault();
@@ -708,6 +730,7 @@ export class Game {
     on('btn-settings', () => this.showSettings(document.getElementById('title')));
     on('btn-settings-pause', () => this.showSettings(document.getElementById('pause')));
     on('btn-settings-done', () => this.closeSettings());
+    on('btn-join-title', () => this.joinFromTitle());
     // music can only start after you click or press something
     const kick = () => this.music.start();
     addEventListener('pointerdown', kick);
