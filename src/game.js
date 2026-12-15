@@ -728,7 +728,7 @@ export class Game {
     }
 
     if (running) {
-      this.player.update(dt, this.pad);
+      this.player.update(dt * this.shops.speedBoost, this.pad);
       this.orders.update(dt);
       for (const s of this.stations) s.update(dt);
       this.customers.update(dt, this.camera, this.bodyPos, this.workers.list.map((w) => ({ pos: w.group.position, npc: w })));
@@ -736,7 +736,7 @@ export class Game {
       this.daylight.update(this.orders.minutes());
       this.updateDoor(dt);
       if (!this.tutorial) this.talk.banter(dt, this.workers.list, this.customers.list);
-      this.workers.update(dt);
+      this.workers.update(dt * this.shops.crewBoost);
       if (!this.tutorial) this.kids.update(dt, this.people());
       this.tutorial?.update(dt);
       if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();
@@ -750,7 +750,7 @@ export class Game {
       if (this.focusWorker && this.focus && this._stationAng < this._workerAng) this.focusWorker = null; // aiming more at the station
       this.hud.crosshair(true);
       const use = this.pad.active ? 'A' : 'E';
-      this.hud.prompt(this.focusShop ? `${use}: ${this.shops.owns(this.focusShop.id) ? 'look at your shop' : 'this shop is for sale, take a look'}`
+      this.hud.prompt(this.focusShop ? `${use}: ${this.shops.promptFor(this.focusShop)}`
         : this.focusKid ? `${use}: say yes and pin their drawing on the board`
         : this.focusWorker ? `${use}: hand it to ${this.focusWorker.name} (${roleName(this.focusWorker.role)})`
         : this.focus ? `${use}: ${this.focus.name}` : this.held ? `${this.pad.active ? 'X' : 'Q'}: throw away` : '');

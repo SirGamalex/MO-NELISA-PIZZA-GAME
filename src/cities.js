@@ -9,16 +9,19 @@ import { textSignTexture } from './textures.js';
 import { ROOM, DINING, PATIO } from './room.js';
 
 export const CITIES = [
-  { id: 'nyc', name: 'New York City', price: 4000, income: 80, tint: '#a9c4dc' },
-  { id: 'boston', name: 'Boston', price: 5000, income: 90, tint: '#b5c9d6' },
-  { id: 'philly', name: 'Philadelphia', price: 5500, income: 95, tint: '#c2c8cc' },
-  { id: 'chicago', name: 'Chicago', price: 7000, income: 110, tint: '#9fb7cc' },
-  { id: 'miami', name: 'Miami', price: 8000, income: 120, tint: '#bfe3f0' },
-  { id: 'dc', name: 'Washington, D.C.', price: 8500, income: 125, tint: '#c9d2d9' },
-  { id: 'vegas', name: 'Las Vegas', price: 9000, income: 140, tint: '#e6d2b0' },
-  { id: 'la', name: 'Los Angeles', price: 10000, income: 150, tint: '#d9e6ee' },
+  { id: 'nyc', name: 'New York City', price: 25000, income: 260 },
+  { id: 'boston', name: 'Boston', price: 28000, income: 290 },
+  { id: 'philly', name: 'Philadelphia', price: 30000, income: 310 },
+  { id: 'chicago', name: 'Chicago', price: 35000, income: 360 },
+  { id: 'miami', name: 'Miami', price: 38000, income: 390 },
+  { id: 'dc', name: 'Washington, D.C.', price: 40000, income: 410 },
+  { id: 'vegas', name: 'Las Vegas', price: 45000, income: 460 },
+  { id: 'la', name: 'Los Angeles', price: 50000, income: 520 },
 ];
-const HOME_MANAGER = 90; // Point Lookout's take when a manager runs it for the day
+const HOME_MANAGER = 200;
+export const UPGRADES = [
+  { id: 'merch', name: "MO'NELISA merch", price: 10000, info: 'A merch rack by the front window. Happy customers sometimes buy a T-shirt, hat, mug or hoodie ($15 to $45).' },
+];
 export const city = (id) => CITIES.find((c) => c.id === id);
 
 export class Cities {
@@ -143,7 +146,7 @@ export class Cities {
     const el = document.createElement('div');
     el.className = 'overlay';
     el.id = 'cities-panel';
-    el.innerHTML = '<div class="panel cities"><h2>MO\'NELISA locations</h2><p class="cities-cash"></p><div class="cities-list"></div><div class="buttons"><button class="big cities-done">Done</button></div></div>';
+    el.innerHTML = '<div class="panel cities"><h2>Grow MO\'NELISA</h2><p class="cities-cash"></p><div class="cities-list"></div><div class="buttons"><button class="big cities-done">Done</button></div></div>';
     document.body.appendChild(el);
     el.querySelector('.cities-done').addEventListener('click', () => this.close());
     el.querySelector('.cities-list').addEventListener('click', (e) => {
@@ -151,6 +154,7 @@ export class Cities {
       if (!b) return;
       if (b.dataset.open) this.open(b.dataset.open);
       if (b.dataset.work) this.workAt(b.dataset.work);
+      if (b.dataset.upgrade) this.buyUpgrade(b.dataset.upgrade);
     });
     return el;
   }
@@ -162,7 +166,8 @@ export class Cities {
     const row = (id, name, info, buttons) => `<div class="city-row${this.location === id ? ' here' : ''}"><div><b>${name}</b><br><small>${info}</small></div><div>${buttons}</div></div>`;
     const next = s.nextLocation || this.location;
     const work = (id) => (next === id ? `<span class="here-tag">${this.location === id ? 'working here' : 'going here next'}</span>` : `<button data-work="${id}">Work here next</button>`);
-    el.querySelector('.cities-list').innerHTML = [
+    const ups = UPGRADES.map((u) => row('up-' + u.id, u.name, u.info, (s.upgrades || []).includes(u.id) ? '<span class="here-tag">yours</span>' : `<button data-upgrade="${u.id}" ${s.money < u.price ? 'disabled' : ''}>Buy (${money(u.price)})</button>`));
+    el.querySelector('.cities-list').innerHTML = ['<h3>Upgrades</h3>', ...ups, '<h3>Locations</h3>',
       row('home', 'Point Lookout, NY (home)', 'The original MO\'NELISA on Lido Blvd.', work('home')),
       ...CITIES.map((c) => (this.owns(c.id)
         ? row(c.id, c.name, `Yours. Earns ${money(c.income)} a day. Work days here bring 25% more customers.`, work(c.id))
@@ -190,6 +195,7 @@ export class Cities {
     if (s.nextLocation) { s.location = s.nextLocation; s.nextLocation = null; }
     if (s.location !== 'home' && !this.owns(s.location)) s.location = 'home';
     this.apply();
+    this.applyUpgrades();
   }
 
   open(id) {
@@ -201,6 +207,23 @@ export class Cities {
     this.game.hud.toast(`MO'NELISA ${c.name} is open!`, 'good');
     this.game.audio?.cash();
     this.render();
+  }
+
+  buyUpgrade(id) {
+    const u = UPGRADES.find((x) => x.id === id), s = this.game.save;
+    if (!u || (s.upgrades || []).includes(id) || s.money < u.price) return;
+    this.game.addMoney(-u.price);
+    s.upgrades = [...(s.upgrades || []), id];
+    this.game.persist();
+    this.applyUpgrades();
+    this.game.hud.toast(`${u.name} is in! ${u.info}`, 'good');
+    this.game.audio?.cash();
+    this.render();
+  }
+
+  applyUpgrades() {
+    const r = this.game.room.props.merchRack;
+    if (r) r.visible = (this.game.save.upgrades || []).includes('merch');
   }
 
   // takes effect at the start of the next day

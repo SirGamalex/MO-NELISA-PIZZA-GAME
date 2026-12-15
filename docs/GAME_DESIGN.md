@@ -116,14 +116,24 @@ Five buildings near MO'NELISA are empty storefronts you can walk into: the three
 
 | Shop | Price | Becomes | Perk |
 | --- | --- | --- | --- |
-| Lavender shop next door | $500 | MO'NELISA Gelato | +$1.50 on every pie and knots order (dessert) |
-| Beige shop with umbrellas | $800 | MO'NELISA Cafe | about 10% more customers, +$20 a day |
-| Light blue shop | $1,000 | MO'NELISA Delivery | +$35 a day |
-| White shop across Lido Blvd | $1,200 | MO'NELISA Pizza School | customers wait 20% longer |
-| Brick building across Bellmore | $1,600 | MO'NELISA Catering Hall | +$60 a day |
+| Lavender shop next door | $10,000 | MO'NELISA Gelato | +$3 on every pie and knots order (dessert) |
+| Beige shop with umbrellas | $14,000 | MO'NELISA Cafe | about 10% more customers, +$60 a day |
+| Light blue shop | $18,000 | MO'NELISA Delivery | +$120 a day |
+| White shop across Lido Blvd | $22,000 | MO'NELISA Pizza School | customers wait 20% longer |
+| Brick building across Bellmore | $28,000 | MO'NELISA Catering Hall | +$200 a day |
 
 Prices and perks are my first guesses for balance; tell me if they feel off.
 
 ## Opening in other cities
 
-Press **Locations** on the end-of-day screen or in the pause menu. You can open MO'NELISA in New York City ($4,000), Boston, Philadelphia, Chicago, Miami, Washington D.C., Las Vegas or Los Angeles ($10,000). Each location you own earns $80 to $150 at the end of every day (a made-up manager runs it). Pick **Work here next** to spend the next day at one of them. The shop inside is the same, but outside is a city block with towers and yellow cabs, the sign shows the city's name, and 25% more customers come in. On those days a manager runs Point Lookout for $90. Point Lookout is always home.
+Press **Grow the business** on the end-of-day screen or in the pause menu. You can open MO'NELISA in New York City ($25,000), Boston, Philadelphia, Chicago, Miami, Washington D.C., Las Vegas or Los Angeles ($50,000). Each location you own earns $260 to $520 at the end of every day (a made-up manager runs it). Pick **Work here next** to spend the next day at one of them. The shop inside is the same, but outside is a city block with towers and yellow cabs, the sign shows the city's name, and 25% more customers come in. On those days a manager runs Point Lookout for $200. Point Lookout is always home.
+
+Prices follow Gama's range: $10,000 to $50,000 (2026-12-15).
+
+## Merch upgrade
+
+On the Grow the business screen, buy **MO'NELISA merch** ($10,000). A merch rack goes up by the front window, and about 1 in 4 happy customers also buys a T-shirt ($25), hat ($20), mug ($15) or hoodie ($45). The total shows on the end-of-day screen.
+
+## Working neighbours
+
+Three nearby businesses are open and running (made-up names, not the real neighbours): **Dockside Clam Bar** (seafood restaurant), **Seaside Pharmacy** and **Seaside Library**. Walk in and press E on the owner. You can buy their stuff, and each item gives a boost for the rest of the day: walk faster, workers faster, customers wait longer, or +10% tips. Or make an offer for the whole place: lowball (80%, usually refused), asking price (usually accepted) or generous (120%, always accepted). If they refuse, try again tomorrow. Once it's yours it keeps running and pays you every day: clam bar $45,000 asking, $350 a day; pharmacy $35,000, $280 a day; library $30,000, $150 a day.

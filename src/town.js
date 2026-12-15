@@ -138,11 +138,21 @@ export function buildTown(scene, colliders, shop) {
     }
     xr -= 10.5;
   }
-  for (let x = TOWN.west + ROAD_W / 2 + 1; x + 10 <= xr; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
+  // further west: ordinary shops; the two nearest are working businesses you can walk into (shops.js)
+  const westXs = [];
+  for (let x = TOWN.west + ROAD_W / 2 + 1; x + 10 <= xr; x += 11) westXs.push(x);
+  westXs.forEach((x, k) => {
+    const biz = { [westXs.length - 1]: ['pharmacy', '#e8f0f2'], [westXs.length - 2]: ['clambar', '#f2e3c4'] }[k];
+    if (biz) lots.push({ id: biz[0], x0: x, x1: x + 10, z0: shop.frontZ - 12, z1: shop.frontZ, h: 4.0, color: biz[1], face: 'south' });
+    else addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
+  });
   // east, across Bellmore Ave: a low brick building with white-trimmed shopfronts, then more shops
   const bx = BELLMORE_X + ROAD_W / 2 + 0.5;
   lots.push({ id: 'brick', x0: bx, x1: bx + 16, z0: shop.frontZ - 10, z1: shop.frontZ, h: 3.4, color: '#9a4a36', face: 'south' });
-  for (let x = bx + 16.5; x + 10 <= TOWN.east - ROAD_W / 2 - 1; x += 11) addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
+  for (let x = bx + 16.5, k = 0; x + 10 <= TOWN.east - ROAD_W / 2 - 1; x += 11, k++) {
+    if (k === 0) lots.push({ id: 'library', x0: x, x1: x + 10, z0: shop.frontZ - 12, z1: shop.frontZ, h: 4.6, color: '#c9b79a', face: 'south' }); // working business
+    else addBuilding(x, x + 10, shop.frontZ - 12, shop.frontZ, 3.8 + (i % 3) * 0.6, pick(SHOPS, i++), false);
+  }
   // behind the shops, houses up to Bayside Dr
   for (let z = shop.frontZ - 26; z > TOWN.north + ROAD_W / 2 + 4; z -= 14) {
     for (let x = TOWN.west + ROAD_W / 2 + 2; x + 9 < TOWN.east - ROAD_W / 2 - 1; x += 13) {

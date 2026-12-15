@@ -190,12 +190,21 @@ const day = await page.evaluate(`(async () => { ${helpers}
   g.camera.lookAt(lot.signPos);
   const seen = g.shops.find();
   const cash0 = g.save.money;
-  g.save.money = Math.max(g.save.money, 2000);
+  g.save.money = Math.max(g.save.money, 30000);
   g.shops.open(seen); g.shops.buy();
   log.push('shop sign seen: ' + (seen && seen.id) + ', owned: ' + g.save.owned.join(',') + ', mode after: ' + g.mode + ', daily shop income: ' + JSON.stringify(g.shops.dailyIncome()));
   if (!seen || !g.shops.owns('brick') || g.mode !== 'walk') throw new Error('could not buy the shop');
   // open a location in New York City, work a day there (city outside), then go home
-  g.save.money = 9000;
+  // a working neighbour: buy an energy drink, then a generous offer always works
+  const biz = g.shops.lots.find((l) => l.id === 'pharmacy');
+  g.save.money = 60000;
+  g.shops.open(biz); g.shops.buyItem('energy'); g.shops.offer(Math.round(35000 * 1.2)); g.shops.close();
+  log.push('pharmacy: speed boost ' + g.shops.speedBoost + ', owned ' + g.shops.owns('pharmacy') + ', income ' + JSON.stringify(g.shops.dailyIncome()));
+  if (!g.shops.owns('pharmacy') || g.shops.speedBoost <= 1) throw new Error('could not buy from / buy the pharmacy');
+  // merch upgrade
+  g.cities.show(null); g.cities.buyUpgrade('merch'); g.cities.close();
+  if (!g.room.props.merchRack.visible) throw new Error('merch rack missing');
+  g.save.money = 30000;
   g.cities.show(null); g.cities.open('nyc'); g.cities.workAt('nyc'); g.cities.close(); g.cities.startDay();
   log.push('city: ' + g.save.location + ', city visible ' + g.cities.group.visible + ', town hidden ' + !g.townGroup.visible + ', income ' + JSON.stringify(g.cities.dailyIncome()));
   if (g.save.location !== 'nyc' || !g.cities.group.visible || g.townGroup.visible) throw new Error('city location did not switch');

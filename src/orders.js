@@ -5,6 +5,7 @@ import { menuForDay, sidesForDay, pizza, item, orderPrice, money, SODA } from '.
 
 export const DAY_LENGTH = 420; // seconds of real time per shift
 // Customers are patient (Gama asked for longer waits).
+const MERCH = [['T-shirt', 25], ['hat', 20], ['mug', 15], ['hoodie', 45]];
 export const PATIENCE = { register: 150, togo: 480, dine: 540, slice: 200 };
 const MAX_OPEN = 4; // with no workers; every worker adds more (so the shop stays slammed)
 // rushes, as a fraction of the shift (11 AM - 9 PM): lunch ~12:00-1:30, dinner ~6:00-7:30
@@ -239,6 +240,15 @@ export class Orders {
     // MO'NELISA Gelato: customers add dessert to pies and knots
     const dessert = pay > 0 && o.type !== 'slice' && o.type !== 'soda' ? this.game.shops?.dessertBonus ?? 0 : 0;
     if (dessert) { pay += dessert; this.game.addMoney(dessert); }
+    // a book from the library next door: +10% tips today
+    const tipBoost = this.game.shops?.tipBoost ?? 1;
+    if (tip > 0 && tipBoost > 1) { const extra = +(tip * (tipBoost - 1)).toFixed(2); tip += extra; this.game.addMoney(extra); }
+    // merch rack upgrade: happy customers sometimes buy a shirt, hat or mug
+    if (stars > 0 && this.game.save.upgrades?.includes('merch') && Math.random() < 0.25) {
+      const m = MERCH[(Math.random() * MERCH.length) | 0];
+      pay += m[1]; this.game.addMoney(m[1]); this.stats.merch = (this.stats.merch || 0) + m[1];
+      this.game.hud.toast(`#${o.id} also bought a MO'NELISA ${m[0]}: +${money(m[1])}`, 'good');
+    }
     this.stats.earned += pay;
     this.stats.tips += tip;
     this.stats.stars += stars;

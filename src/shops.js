@@ -8,12 +8,25 @@ import { textSignTexture } from './textures.js';
 import { money } from './data.js';
 
 export const PROPERTIES = {
-  lavender: { name: 'The lavender shop next door', price: 500, becomes: "MO'NELISA Gelato", perk: 'Customers add dessert: +$1.50 on every pie and knots order.' },
-  beige: { name: 'The beige shop with the umbrellas', price: 800, becomes: "MO'NELISA Cafe", perk: 'Sidewalk cafe: about 10% more customers, plus $20 a day from coffee.' },
-  blue: { name: 'The little light blue shop', price: 1000, becomes: "MO'NELISA Delivery", perk: 'Delivery drivers: +$35 at the end of every day.' },
-  white: { name: 'The white shop across Lido Blvd', price: 1200, becomes: "MO'NELISA Pizza School", perk: 'Your pizza school makes the shop famous: customers wait 20% longer.' },
-  brick: { name: 'The brick building across Bellmore Ave', price: 1600, becomes: "MO'NELISA Catering Hall", perk: 'Parties and catering: +$60 at the end of every day.' },
+  lavender: { name: 'The lavender shop next door', price: 10000, becomes: "MO'NELISA Gelato", perk: 'Customers add dessert: +$3 on every pie and knots order.' },
+  beige: { name: 'The beige shop with the umbrellas', price: 14000, becomes: "MO'NELISA Cafe", perk: 'Sidewalk cafe: about 10% more customers, plus $60 a day from coffee.' },
+  blue: { name: 'The little light blue shop', price: 18000, becomes: "MO'NELISA Delivery", perk: 'Delivery drivers: +$120 at the end of every day.' },
+  white: { name: 'The white shop across Lido Blvd', price: 22000, becomes: "MO'NELISA Pizza School", perk: 'Your pizza school makes the shop famous: customers wait 20% longer.' },
+  brick: { name: 'The brick building across Bellmore Ave', price: 28000, becomes: "MO'NELISA Catering Hall", perk: 'Parties and catering: +$200 at the end of every day.' },
 };
+
+// working businesses nearby (made-up versions, no real names): walk in, buy their stuff, or make
+// the owner an offer for the whole place. Bought ones keep running and pay you every day.
+export const BUSINESSES = {
+  clambar: { name: 'Dockside Clam Bar', kind: 'Seafood restaurant', price: 45000, income: 350, sign: '#1f4e79',
+    items: [{ id: 'lunch', label: 'Fried clam lunch', price: 12, buff: 'speed', say: 'You feel great: you walk faster today.' }, { id: 'chowder', label: 'Chowder for the crew', price: 30, buff: 'crew', say: 'Your workers are happy: they work faster today.' }] },
+  pharmacy: { name: 'Seaside Pharmacy', kind: 'Pharmacy', price: 35000, income: 280, sign: '#2e7d4f',
+    items: [{ id: 'energy', label: 'Energy drink', price: 5, buff: 'speed', say: 'Wired! You walk faster today.' }, { id: 'kit', label: 'First-aid kit for the kitchen', price: 25, buff: 'patience', say: 'The shop feels safer: customers wait a little longer today.' }] },
+  library: { name: 'Seaside Library', kind: 'Public library', price: 30000, income: 150, sign: '#6b4c2e',
+    items: [{ id: 'book', label: 'Borrow a pizza history book (free)', price: 0, buff: 'tips', say: 'You tell customers pizza stories: +10% tips today.' }, { id: 'sale', label: 'Used-book sale cookbook', price: 8, buff: 'tips', say: 'New ideas: +10% tips today.' }] },
+};
+// today's boosts from things you bought next door
+export const BUFFS = { speed: 1.25, crew: 1.2, patience: 1.1, tips: 1.1 };
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
 function box(w, h, d, mat, x, y, z, parent) {
@@ -26,7 +39,8 @@ function box(w, h, d, mat, x, y, z, parent) {
 export class Shops {
   constructor(game, lots) {
     this.game = game;
-    this.lots = lots.filter((l) => PROPERTIES[l.id]);
+    this.lots = lots.filter((l) => PROPERTIES[l.id] || BUSINESSES[l.id]);
+    this.buffs = {};
     this.group = new THREE.Group();
     game.scene.add(this.group);
     for (const lot of this.lots) this.buildShell(lot);
@@ -38,14 +52,18 @@ export class Shops {
   }
 
   // perks used by the rest of the game
-  get dessertBonus() { return this.owns('lavender') ? 1.5 : 0; }
+  get dessertBonus() { return this.owns('lavender') ? 3 : 0; }
   get customerBoost() { return this.owns('beige') ? 1.1 : 1; }
-  get patienceBoost() { return this.owns('white') ? 1.2 : 1; }
+  get patienceBoost() { return (this.owns('white') ? 1.2 : 1) * (this.buffs.patience ? BUFFS.patience : 1); }
+  get speedBoost() { return this.buffs.speed ? BUFFS.speed : 1; }
+  get crewBoost() { return this.buffs.crew ? BUFFS.crew : 1; }
+  get tipBoost() { return this.buffs.tips ? BUFFS.tips : 1; }
   dailyIncome() {
     const lines = [];
-    if (this.owns('beige')) lines.push(['Cafe coffee', 20]);
-    if (this.owns('blue')) lines.push(['Delivery', 35]);
-    if (this.owns('brick')) lines.push(['Catering', 60]);
+    for (const [id, b] of Object.entries(BUSINESSES)) if (this.owns(id)) lines.push([b.name, b.income]);
+    if (this.owns('beige')) lines.push(['Cafe coffee', 60]);
+    if (this.owns('blue')) lines.push(['Delivery', 120]);
+    if (this.owns('brick')) lines.push(['Catering', 200]);
     return lines;
   }
 
@@ -120,6 +138,7 @@ export class Shops {
 
   // signs and decorations for "for sale" or "ours"
   dress(lot) {
+    if (BUSINESSES[lot.id]) return this.dressBusiness(lot);
     const p = PROPERTIES[lot.id];
     const ours = this.owns(lot.id);
     const swap = (mesh, tex) => { mesh.material.map?.dispose(); mesh.material.map = tex; mesh.material.needsUpdate = true; };
@@ -138,6 +157,45 @@ export class Shops {
       box(0.06, 0.74, 0.06, leg, x, 0.37, z, lot.extras);
       for (const cz of [-0.6, 0.6]) box(0.4, 0.45, 0.4, leg, x, 0.23, z + cz, lot.extras);
     }
+  }
+
+  // a working business: its sign, shelves of stuff and the owner behind the counter
+  dressBusiness(lot) {
+    const b = BUSINESSES[lot.id];
+    const ours = this.owns(lot.id);
+    const swap = (mesh, tex) => { mesh.material.map?.dispose(); mesh.material.map = tex; mesh.material.needsUpdate = true; };
+    swap(lot.front, textSignTexture(b.name, ours ? "a MO'NELISA business" : b.kind, b.sign, '#ffffff'));
+    swap(lot.sign, textSignTexture(ours ? 'Yours!' : 'OPEN', ours ? `earns ${money(b.income)} a day` : 'talk to the owner (E)', b.sign, '#ffffff'));
+    lot.awning.visible = ours;
+    if (lot.extras.children.length) return;
+    const south = lot.face === 'south';
+    const fz = south ? lot.z1 : lot.z0, bz = south ? lot.z0 : lot.z1, s = south ? 1 : -1;
+    const mx = (lot.x0 + lot.x1) / 2;
+    const cols = ['#d62828', '#fcbf49', '#3a86ff', '#52b788', '#8338ec', '#f77f00', '#e9e4d8'];
+    // shelves along both side walls
+    for (const x of [lot.x0 + 0.5, lot.x1 - 0.5]) {
+      for (let z = Math.min(fz, bz) + 2.2; z < Math.max(fz, bz) - 2.4; z += 1.6) {
+        box(0.5, 1.9, 1.4, std({ color: '#7a5a40' }), x, 0.95, z, lot.extras);
+        for (let y = 0.4; y < 1.9; y += 0.45) for (let k = -0.5; k <= 0.5; k += 0.25) box(0.2, 0.25, 0.18, std({ color: cols[((y * 10 + k * 8) | 0) % cols.length] }), x + (x < mx ? 0.2 : -0.2), y + 0.12, z + k, lot.extras);
+        this.game.room.colliders.push({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.7, z1: z + 0.7 });
+      }
+    }
+    // the owner (made up)
+    const owner = new THREE.Group();
+    const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.65, 8), lam(b.sign));
+    body.position.y = 1.15; owner.add(body);
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 1), lam('#d9a77c'));
+    head.position.y = 1.65; owner.add(head);
+    owner.position.set(mx, 0, bz + s * 0.55);
+    owner.rotation.y = south ? 0 : Math.PI;
+    lot.extras.add(owner);
+  }
+
+  promptFor(lot) {
+    const b = BUSINESSES[lot.id];
+    if (b) return `talk to the owner of ${b.name}`;
+    return this.owns(lot.id) ? 'look at your shop' : 'this shop is for sale, take a look';
   }
 
   // the FOR SALE sign you're looking at, from inside the shop
@@ -159,7 +217,12 @@ export class Shops {
     const el = document.createElement('div');
     el.className = 'overlay';
     el.id = 'shop-panel';
-    el.innerHTML = '<div class="panel"><h2></h2><p class="shop-perk"></p><p class="shop-price"></p><div class="buttons"><button class="big shop-buy">Buy it</button><button class="shop-close">Leave it</button></div></div>';
+    el.innerHTML = '<div class="panel"><h2></h2><p class="shop-perk"></p><p class="shop-price"></p><div class="shop-items buttons"></div><div class="buttons"><button class="big shop-buy">Buy it</button><button class="shop-close">Leave it</button></div></div>';
+    el.querySelector('.shop-items').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b?.dataset.item) this.buyItem(b.dataset.item);
+      if (b?.dataset.offer) this.offer(+b.dataset.offer);
+    });
     document.body.appendChild(el);
     el.querySelector('.shop-buy').addEventListener('click', () => this.buy());
     el.querySelector('.shop-close').addEventListener('click', () => this.close());
@@ -168,6 +231,8 @@ export class Shops {
 
   open(lot) {
     const g = this.game;
+    if (BUSINESSES[lot.id]) return this.openBusiness(lot);
+    this.panel.querySelector('.shop-items').innerHTML = '';
     const p = PROPERTIES[lot.id];
     this.current = lot;
     const ours = this.owns(lot.id);
@@ -183,6 +248,55 @@ export class Shops {
     el.style.display = 'flex';
     g.mode = 'shop';
     g.player.unlock();
+  }
+
+  openBusiness(lot) {
+    const g = this.game, b = BUSINESSES[lot.id], el = this.panel;
+    this.current = lot;
+    const ours = this.owns(lot.id);
+    const tried = (g.save.offers || {})[lot.id] === g.save.day;
+    el.querySelector('h2').textContent = b.name;
+    el.querySelector('.shop-perk').textContent = ours ? `It's yours now. It keeps running and pays you ${money(b.income)} at the end of every day.` : `${b.kind}. The owner says hi. Buy something, or make an offer for the whole place (asking ${money(b.price)}, earns ${money(b.income)} a day).`;
+    el.querySelector('.shop-price').innerHTML = `You have <b>${money(g.save.money)}</b>`;
+    const items = b.items.map((it) => `<button data-item="${it.id}" ${this.buffs[it.buff] || g.save.money < it.price ? 'disabled' : ''}>${it.label}${it.price ? ` (${money(it.price)})` : ''}${this.buffs[it.buff] ? ' ✓' : ''}</button>`);
+    const offers = ours ? [] : tried ? ['<button disabled>Offer turned down: try again tomorrow</button>'] : [0.8, 1, 1.2].map((k) => `<button data-offer="${Math.round(b.price * k)}" ${g.save.money < b.price * k ? 'disabled' : ''}>Offer ${money(Math.round(b.price * k))}${k < 1 ? ' (lowball)' : k > 1 ? ' (generous)' : ''}</button>`);
+    el.querySelector('.shop-items').innerHTML = [...items, ...offers].join('');
+    el.querySelector('.shop-buy').style.display = 'none';
+    el.querySelector('.shop-close').textContent = 'Leave';
+    el.style.display = 'flex';
+    g.mode = 'shop';
+    g.player.unlock();
+  }
+
+  buyItem(id) {
+    const g = this.game, b = BUSINESSES[this.current?.id];
+    const it = b?.items.find((x) => x.id === id);
+    if (!it || this.buffs[it.buff] || g.save.money < it.price) return;
+    if (it.price) g.addMoney(-it.price);
+    this.buffs[it.buff] = true;
+    g.hud.toast(`${it.label}: ${it.say}`, 'good');
+    this.openBusiness(this.current);
+  }
+
+  // the owner may say yes: a lowball usually fails, the asking price usually works, generous always does
+  offer(amount) {
+    const g = this.game, lot = this.current, b = BUSINESSES[lot?.id];
+    if (!b || this.owns(lot.id) || g.save.money < amount) return;
+    const k = amount / b.price;
+    const yes = k >= 1.2 || Math.random() < (k >= 1 ? 0.7 : 0.2);
+    if (!yes) {
+      g.save.offers = { ...(g.save.offers || {}), [lot.id]: g.save.day };
+      g.persist();
+      g.hud.toast(`The owner of ${b.name} turned down ${money(amount)}. Try again tomorrow.`, 'bad');
+      return this.openBusiness(lot);
+    }
+    g.addMoney(-amount);
+    g.save.owned = [...(g.save.owned || []), lot.id];
+    g.persist();
+    this.dress(lot);
+    g.hud.toast(`Deal! ${b.name} is yours for ${money(amount)}. It pays you ${money(b.income)} a day.`, 'good');
+    g.audio?.cash();
+    this.openBusiness(lot);
   }
 
   buy() {
@@ -211,6 +325,7 @@ export class Shops {
 
   // after loading a different save
   refresh() {
+    this.buffs = {}; // boosts last one day
     for (const lot of this.lots) this.dress(lot);
   }
 }

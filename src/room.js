@@ -517,6 +517,25 @@ export function buildRoom(scene) {
   box(0.42, 0.18, 0.42, std({ color: '#c41e1e' }), ROOM.maxX - 0.3, 0.5, 2.25, room);
   colliders.push({ x0: ROOM.maxX - 0.55, x1: ROOM.maxX, z0: 2.0, z1: 2.5 });
 
+  // MO'NELISA merch rack (an upgrade you buy; hidden until then): shirts, hats and mugs by the front window
+  const merch = new THREE.Group();
+  merch.position.set(-1.5, 0, ROOM.maxZ - 0.35);
+  merch.visible = false;
+  room.add(merch);
+  box(1.4, 0.04, 0.04, steel, 0, 1.75, 0, merch);
+  for (const x of [-0.68, 0.68]) box(0.04, 1.75, 0.04, steel, x, 0.87, 0, merch);
+  const shirtCols = ['#b3201c', '#151515', '#f7f7f4', '#b3201c', '#2f5d8a'];
+  shirtCols.forEach((c, i) => box(0.24, 0.42, 0.04, std({ color: c }), -0.52 + i * 0.26, 1.48, 0.02, merch));
+  box(1.3, 0.6, 0.35, darkWood, 0, 0.3, -0.05, merch);
+  for (let i = 0; i < 4; i++) { const hat = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), std({ color: i % 2 ? '#151515' : '#b3201c' })); hat.position.set(-0.45 + i * 0.3, 0.62, -0.05); merch.add(hat); }
+  for (let i = 0; i < 4; i++) box(0.08, 0.1, 0.08, white, -0.45 + i * 0.3, 0.65, 0.08, merch);
+  const merchSign = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: textSignTexture("MO'NELISA", 'merch', '#151515', '#ffffff') }));
+  merchSign.position.set(0, 2.0, 0.02);
+  merchSign.rotation.y = Math.PI;
+  merch.add(merchSign);
+  props.merchRack = merch;
+  colliders.push({ x0: -2.25, x1: -0.75, z0: ROOM.maxZ - 0.6, z1: ROOM.maxZ, off: () => !merch.visible });
+
   // Soda fountain (customer side, right wall near the back): $5 cup, free refills for that visit
   const fz = -6.5;
   const fountain = new THREE.Group();

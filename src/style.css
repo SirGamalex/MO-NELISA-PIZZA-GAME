@@ -132,3 +132,5 @@ body.in-menu #app, body.in-menu #hud { visibility: hidden; }
 .city-row.here { background: #fbeee0; }
 .city-row small { color: #6a5040; }
 .here-tag { font-weight: 700; color: #7a1a14; }
+.cities-list h3 { margin: 12px 0 4px; color: #7a1a14; }
+.shop-items { display: flex; flex-direction: column; gap: 6px; }
