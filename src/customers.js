@@ -83,6 +83,8 @@ const SLICE_Z = PIZZA_COUNTER.z1 + 0.55;
 const REG = { x: BAR.x1 + 0.55, z: SPOT.register.z };
 // dining room: diners wait just inside the front, by the glass door to the dining room
 export const HOST_SPOT = new THREE.Vector3(1.4, 0, 0.55);
+// with no waiter working, diners wait this long for YOU to seat them / bring a menu before doing it themselves
+const SELF_SERVE = 30;
 export const MENU_STAND = MENU_STAND_POS; // host stand with a stack of menus, by the dining-room door
 export const DINING_EXIT = [1.85, 0.3]; // pizzeria side of the dining-room door
 export const DINING_ENTRY = [2.95, 0.3]; // dining-room side of it
@@ -320,7 +322,7 @@ export class Customers {
         c.state = 'waiting';
       } else if (c.state === 'host') {
         c.hostT = (c.hostT || 0) + dt;
-        if (!this.hasServer && c.hostT > 2.5) this.seat(c); // no waiter: they seat themselves
+        if (!this.hasServer && c.hostT > SELF_SERVE) this.seat(c); // nobody seated them for a long time: they seat themselves
       } else if (c.state === 'to_table') {
         c.state = 'seated';
         c.menuT = 0;
@@ -355,8 +357,16 @@ export class Customers {
         if (c.hasMenu) {
           c.readT = (c.readT || 0) + dt;
           if (c.readT > 6) { this.giveMenuProp(c, false); this.onOrdered?.(c.order); }
-        } else if (!this.hasServer && (c.menuT += dt) > 3) this.giveMenu(c);
+        } else if (!this.hasServer && (c.menuT += dt) > SELF_SERVE) this.giveMenu(c); // nobody brought one: they grab it themselves
       }
+      // a little menu floats over diners who need seating or a menu (so you can spot them)
+      const wants = (c.state === 'host' && (c.hostT || 0) > 0.5) || (c.state === 'seated' && c.order.status === 'seating' && !c.hasMenu);
+      if (wants && !c.wantIcon) {
+        c.wantIcon = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.03), new THREE.MeshBasicMaterial({ color: '#c41e1e' }));
+        c.wantIcon.position.y = 2.2;
+        c.group.add(c.wantIcon);
+      }
+      if (c.wantIcon) { c.wantIcon.visible = wants; c.wantIcon.position.y = 2.2 + Math.sin(c.t * 4) * 0.05; c.wantIcon.rotation.y += dt * 2; }
       // chatter
       if (c.sayArrive > 0 && (c.sayArrive -= dt) <= 0) TALK?.react(c, 'arrive', { chance: 0.45 });
       const left = c.order.timeLeft / c.order.patience;

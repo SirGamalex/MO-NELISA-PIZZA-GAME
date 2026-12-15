@@ -152,7 +152,9 @@ Gama (2026-12-15): never more than 10 customers at once, even in a rush, and 7 o
 
 ## Seating diners and handing out menus yourself
 
-Gama (2026-12-15): you can do the waiter's job too. Look at a diner waiting by the dining-room door and press E (A) to seat them, then look at them at their table and press E (A) again to hand them a menu. Diners who are waiting to be seated or for a menu lose patience at 40% of the normal speed, so they don't walk out before you get to them.
+Gama (2026-12-15): you can do the waiter's job too. Look at a diner waiting by the dining-room door and press E (A) to seat them, then look at them at their table and press E (A) again to hand them a menu. Diners who are waiting to be seated or for a menu lose patience at 40% of the normal speed, so they don't walk out before you get to them. A small red menu floats over anyone who needs seating or a menu. With no waiter working, diners wait 30 seconds for you before they seat themselves or grab a menu (it used to be 3, which is why you never got the chance).
+
+**Squeeze past people:** hold F (LB on a controller) to slip past workers and customers in a tight spot, at a slower walk.
 
 ## Rearranging tables in your other shops
 

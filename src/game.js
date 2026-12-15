@@ -441,12 +441,12 @@ export class Game {
   findDiner() {
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
-    let best = null, bestAng = 0.5;
+    let best = null, bestAng = 0.6;
     for (const c of this.customers.list) {
       const wants = c.state === 'host' ? 'seat' : c.state === 'seated' && c.order.status === 'seating' && !c.hasMenu ? 'menu' : null;
       if (!wants) continue;
       const to = c.group.position.clone().setY(1.1).sub(this.camera.position);
-      if (Math.hypot(to.x, to.z) > 2.4) continue;
+      if (Math.hypot(to.x, to.z) > 3.0) continue;
       const ang = dir.angleTo(to.normalize());
       if (ang < bestAng) { bestAng = ang; best = c; }
     }
@@ -785,7 +785,7 @@ export class Game {
       this.focusWorker = this.held ? this.findWorker() : null;
       this.focusKid = this.focusWorker ? null : this.kids.find();
       this.focusDiner = this.held || this.focusWorker || this.focusKid ? null : this.findDiner();
-      if (this.focusDiner && this.focus && this._stationAng < 0.25) this.focusDiner = null; // clearly aiming at a station
+      if (this.focusDiner && this.focus && this._stationAng < 0.15) this.focusDiner = null; // clearly aiming at a station
       this.focusShop = this.focusWorker || this.focusKid || this.focus || this.focusDiner ? null : this.shops.find();
       if (this.focusWorker && this.focus && this._stationAng < this._workerAng) this.focusWorker = null; // aiming more at the station
       this.hud.crosshair(true);

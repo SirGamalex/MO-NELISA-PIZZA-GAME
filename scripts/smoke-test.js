@@ -163,6 +163,13 @@ const day = await page.evaluate(`(async () => { ${helpers}
   const bumped = g.camera.position.z - w0.z;
   log.push('stopped ' + bumped.toFixed(2) + ' m from a worker');
   if (bumped < 0.45 || bumped > 0.6) throw new Error('walked through a worker');
+  // hold F to squeeze past them
+  g.player.keys.add('KeyF'); g.player.squeezing = true;
+  for (let i = 0; i < 30; i++) g.player.move(0, -0.05);
+  g.player.keys.delete('KeyF'); g.player.squeezing = false;
+  const squeezed = g.camera.position.z < w0.z;
+  log.push('squeezed past the worker with F: ' + squeezed);
+  if (!squeezed) throw new Error('could not squeeze past a worker');
   g.camera.position.set(-4.15, 1.65, -3.0);
   // hand a baked, uncut pie to the dough worker: they pass it on until it's served
   g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'oven' }, { role: 'server' }]);
@@ -208,16 +215,19 @@ const day = await page.evaluate(`(async () => { ${helpers}
   for (let i = 0; i < 300 && diner.state !== 'host'; i++) g.customers.update(0.1, g.camera);
   const dp = diner.group.position;
   g.camera.position.set(dp.x - 1.2, 1.65, dp.z); g.camera.lookAt(dp.x, 1.1, dp.z);
-  const seenDiner = g.findDiner();
+  step(); // the real game loop picks who you're looking at and shows the prompt
+  const seenDiner = g.focusDiner;
   const seatPrompt = seenDiner?.wants;
+  const promptText = document.getElementById('prompt')?.textContent || '';
   if (seenDiner) g.helpDiner(seenDiner);
   for (let i = 0; i < 300 && diner.state !== 'seated'; i++) g.customers.update(0.1, g.camera);
   const dp2 = diner.group.position;
   g.camera.position.set(dp2.x - 1.2, 1.65, dp2.z); g.camera.lookAt(dp2.x, 1.1, dp2.z);
-  const seen2 = g.findDiner();
+  step();
+  const seen2 = g.focusDiner;
   const menuPrompt = seen2?.wants;
   if (seen2) g.helpDiner(seen2);
-  log.push('you seat/menu a diner: ' + seatPrompt + ' then ' + menuPrompt + ', has menu ' + !!diner.hasMenu);
+  log.push('you seat/menu a diner: ' + seatPrompt + ' then ' + menuPrompt + ', has menu ' + !!diner.hasMenu + ', prompt "' + promptText + '"');
   if (seatPrompt !== 'seat' || menuPrompt !== 'menu' || !diner.hasMenu) throw new Error('could not seat a diner or hand them a menu yourself');
   g.camera.position.set(-4.15, 1.65, -3.0);
   // a kid brings a drawing: walk in, ask, say yes, it goes on the board and is saved

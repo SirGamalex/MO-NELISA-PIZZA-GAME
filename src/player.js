@@ -55,7 +55,9 @@ export class Player {
       this.camera.quaternion.setFromEuler(this.euler);
     }
     const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || (usePad && pad.down(10));
-    const speed = sprint ? 3.6 : 2.3;
+    // hold F (LB on a controller) to squeeze past people in a crowded spot: slower, but you can slip by
+    this.squeezing = this.keys.has('KeyF') || (usePad && pad.down(4));
+    const speed = this.squeezing ? 1.3 : sprint ? 3.6 : 2.3;
     let f = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
     let r = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
     if (usePad) { f -= pad.move.y; r += pad.move.x; }
@@ -74,7 +76,7 @@ export class Player {
 
   move(dx, dz) {
     const p = this.camera.position;
-    const bodies = this.bodies();
+    const bodies = this.squeezing ? [] : this.bodies();
     const nx = p.x + dx;
     if (!this.hits(nx, p.z) && !this.bumps(bodies, p.x, p.z, nx, p.z)) p.x = nx;
     const nz = p.z + dz;
