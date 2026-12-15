@@ -164,9 +164,6 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('stopped ' + bumped.toFixed(2) + ' m from a worker');
   if (bumped < 0.45 || bumped > 0.6) throw new Error('walked through a worker');
   g.camera.position.set(-4.15, 1.65, -3.0);
-  // the oven worker pulls your pie when it's done and sets it on the shelf; with no cutter they cut it too
-  const mine = window.__makeReadyPie(g.orders.menu[0]);
-  mine.baked = false; mine.setBake(0.6); g.oven.decks[2] = mine; g.scene.add(mine.group);
   // hand a baked, uncut pie to the dough worker: they pass it on until it's served
   g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'oven' }, { role: 'server' }]);
   const handOrder = g.orders.spawn({ type: 'dine', pizzaId: g.orders.menu[1].id });
@@ -201,6 +198,10 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('plain dough went: ' + plainLog.join(' -> ') + ' | order ' + plainOrder.status);
   if (!plainLog.some((x) => x.includes('(line)') && x.includes('topping'))) throw new Error('the line worker never topped the plain dough: ' + plainLog.join(' -> ') + ' | ' + plainOrder.status);
   if (plainOrder.status !== 'done') throw new Error('plain dough never served: ' + plainLog.join(' -> ') + ' | ' + plainOrder.status + ' miss=' + JSON.stringify(plain.baked) + ' bake=' + plain.bake?.toFixed?.(2) + ' cuts=' + plain.cuts.length);
+  g.setStaff([{ role: 'register' }, { role: 'dough' }, { role: 'oven' }, { role: 'server' }]); // back to the usual crew (with a waiter) for the day run
+  // the oven worker pulls your pie when it's done and sets it on the shelf; with no cutter they cut it too
+  const mine = window.__makeReadyPie(g.orders.menu[0]);
+  mine.baked = false; mine.setBake(0.6); g.oven.decks[2] = mine; g.scene.add(mine.group);
   // a kid brings a drawing: walk in, ask, say yes, it goes on the board and is saved
   const drawsBefore = (g.save.drawings || []).length;
   const kid = g.kids.spawn();
@@ -220,10 +221,18 @@ const day = await page.evaluate(`(async () => { ${helpers}
   log.push('shop sign seen: ' + (seen && seen.id) + ', owned: ' + g.save.owned.join(',') + ', mode after: ' + g.mode + ', daily shop income: ' + JSON.stringify(g.shops.dailyIncome()));
   if (!seen || !g.shops.owns('brick') || g.mode !== 'walk') throw new Error('could not buy the shop');
   // open a location in New York City, work a day there (city outside), then go home
-  // a working neighbour: buy an energy drink, then a generous offer always works
+  // a working neighbour: buy an energy drink, then haggle for it
   const biz = g.shops.lots.find((l) => l.id === 'pharmacy');
   g.save.money = 60000;
-  g.shops.open(biz); g.shops.buyItem('energy'); g.shops.offer(Math.round(35000 * 1.2)); g.shops.close();
+  g.shops.open(biz); g.shops.buyItem('energy');
+  // haggle: a silly lowball makes the owner walk away; the next day an offer near the asking price works
+  g.shops.offer(500);
+  const walked = g.shops.panel.innerHTML.includes('walked away');
+  g.save.day += 1; g.shops.open(biz); g.shops.offer(4100);
+  for (let i = 0; i < 6 && !g.shops.owns('pharmacy'); i++) g.shops.offer(+([...g.shops.panel.querySelectorAll('[data-offer]')].at(-1)?.dataset.offer || 4250));
+  g.save.day -= 1; g.shops.close();
+  log.push('haggle: lowball walked away ' + walked);
+  if (!walked) throw new Error('lowball offer did not make the owner walk away');
   log.push('pharmacy: speed boost ' + g.shops.speedBoost + ', owned ' + g.shops.owns('pharmacy') + ', income ' + JSON.stringify(g.shops.dailyIncome()));
   if (!g.shops.owns('pharmacy') || g.shops.speedBoost <= 1) throw new Error('could not buy from / buy the pharmacy');
   // merch upgrade
@@ -254,6 +263,7 @@ const day = await page.evaluate(`(async () => { ${helpers}
     for (const s of g.stations) s.update(0.5);
     if (g.orders.dayOver && g.orders.active.length === 0) g.endDay();
   }
+  if (!(menuJobs > 0) || !g.orders.list.some((o) => o.byWaiter)) throw new Error('the waiter never brought menus or carried plates');
   log.push('dining tickets printed after menus: ' + g.orders.list.filter((o) => o.printed).length + ', waiter menu trips seen: ' + (menuJobs > 0));
   log.push('moments with two people overlapping: ' + overlaps + ' of ' + steps);
   if (overlaps > steps * 0.05) log.push('WARNING people overlapping too much');

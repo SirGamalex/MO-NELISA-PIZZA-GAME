@@ -116,19 +116,19 @@ Five buildings near MO'NELISA are empty storefronts you can walk into: the three
 
 | Shop | Price | Becomes | Perk |
 | --- | --- | --- | --- |
-| Lavender shop next door | $10,000 | MO'NELISA Gelato | +$3 on every pie and knots order (dessert) |
-| Beige shop with umbrellas | $14,000 | MO'NELISA Cafe | about 10% more customers, +$60 a day |
-| Light blue shop | $18,000 | MO'NELISA Delivery | +$120 a day |
-| White shop across Lido Blvd | $22,000 | MO'NELISA Pizza School | customers wait 20% longer |
-| Brick building across Bellmore | $28,000 | MO'NELISA Catering Hall | +$200 a day |
+| Lavender shop next door | $1,000 | MO'NELISA Gelato | +$3 on every pie and knots order (dessert) |
+| Beige shop with umbrellas | $1,500 | MO'NELISA Cafe | about 10% more customers, +$50 a day |
+| Light blue shop | $2,000 | MO'NELISA Delivery | +$70 a day |
+| White shop across Lido Blvd | $2,500 | MO'NELISA Pizza School | customers wait 20% longer |
+| Brick building across Bellmore | $3,500 | MO'NELISA Catering Hall | +$120 a day |
 
 Prices and perks are my first guesses for balance; tell me if they feel off.
 
 ## Opening in other cities
 
-Press **Grow the business** on the end-of-day screen or in the pause menu. You can open MO'NELISA in New York City ($25,000), Boston, Philadelphia, Chicago, Miami, Washington D.C., Las Vegas or Los Angeles ($50,000). Each location you own earns $260 to $520 at the end of every day (a made-up manager runs it). Pick **Work here next** to spend the next day at one of them. The shop inside is the same, but outside is a city block with towers and yellow cabs, the sign shows the city's name, and 25% more customers come in. On those days a manager runs Point Lookout for $200. Point Lookout is always home.
+Press **Grow the business** on the end-of-day screen or in the pause menu. You can open MO'NELISA in New York City ($25,000), Boston, Philadelphia, Chicago, Miami, Washington D.C., Las Vegas or Los Angeles ($37,000). Each location you own earns $260 to $380 at the end of every day (a made-up manager runs it). Pick **Work here next** to spend the next day at one of them. The shop inside is the same, but outside is a city block with towers and yellow cabs, the sign shows the city's name, and 25% more customers come in. On those days a manager runs Point Lookout for $200. Point Lookout is always home.
 
-Prices follow Gama's range: $10,000 to $50,000 (2026-12-15).
+Prices follow Gama's ranges (2026-12-15): local shops and businesses $1,000 to $5,000, cities $25,000 to $37,000. Daily incomes are my guesses, set so a buy pays for itself in about a month.
 
 ## Merch upgrade
 
@@ -136,4 +136,9 @@ On the Grow the business screen, buy **MO'NELISA merch** ($10,000). A merch rack
 
 ## Working neighbours
 
-Three nearby businesses are open and running (made-up names, not the real neighbours): **Dockside Clam Bar** (seafood restaurant), **Seaside Pharmacy** and **Seaside Library**. Walk in and press E on the owner. You can buy their stuff, and each item gives a boost for the rest of the day: walk faster, workers faster, customers wait longer, or +10% tips. Or make an offer for the whole place: lowball (80%, usually refused), asking price (usually accepted) or generous (120%, always accepted). If they refuse, try again tomorrow. Once it's yours it keeps running and pays you every day: clam bar $45,000 asking, $350 a day; pharmacy $35,000, $280 a day; library $30,000, $150 a day.
+Three nearby businesses are open and running (made-up names, not the real neighbours): **Dockside Clam Bar** (seafood restaurant), **Seaside Pharmacy** and **Seaside Library**. Walk in and press E on the owner. You can buy their stuff, and each item gives a boost for the rest of the day: walk faster, workers faster, customers wait longer, or +10% tips. Or haggle for the whole place (see Haggling). Once it's yours it keeps running and pays you every day: clam bar $5,000 asking, $160 a day; pharmacy $4,250, $140 a day; library $3,500, $110 a day.
+
+## Haggling
+
+Every owner (the shops next door, the working businesses, and the landlords in other cities) can be haggled with. You see the asking price and offer buttons at 70%, 80% and 90% of it, plus paying the asking price. Each owner has a secret lowest price for the day, between 75% and 92% of the list price. Offer at or above it and it's a deal. A bit under and they counter halfway, which lowers the asking price for the rest of the day. Way under and they walk away until tomorrow. What the owner said shows under the price.
+

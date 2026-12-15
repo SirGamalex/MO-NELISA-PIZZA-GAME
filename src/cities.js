@@ -4,19 +4,20 @@
 // outside becomes a city block with towers, and more customers come in. Point Lookout stays home:
 // on days you're away, a manager runs it for you. Buildings and managers are generic.
 import * as THREE from 'three';
+import { askingPrice, offerAmounts, makeOffer, walkedAway, lastWords } from './haggle.js';
 import { money } from './data.js';
 import { textSignTexture } from './textures.js';
 import { ROOM, DINING, PATIO } from './room.js';
 
 export const CITIES = [
   { id: 'nyc', name: 'New York City', price: 25000, income: 260 },
-  { id: 'boston', name: 'Boston', price: 28000, income: 290 },
-  { id: 'philly', name: 'Philadelphia', price: 30000, income: 310 },
-  { id: 'chicago', name: 'Chicago', price: 35000, income: 360 },
-  { id: 'miami', name: 'Miami', price: 38000, income: 390 },
-  { id: 'dc', name: 'Washington, D.C.', price: 40000, income: 410 },
-  { id: 'vegas', name: 'Las Vegas', price: 45000, income: 460 },
-  { id: 'la', name: 'Los Angeles', price: 50000, income: 520 },
+  { id: 'boston', name: 'Boston', price: 26500, income: 275 },
+  { id: 'philly', name: 'Philadelphia', price: 28000, income: 290 },
+  { id: 'chicago', name: 'Chicago', price: 30000, income: 310 },
+  { id: 'miami', name: 'Miami', price: 32000, income: 330 },
+  { id: 'dc', name: 'Washington, D.C.', price: 34000, income: 350 },
+  { id: 'vegas', name: 'Las Vegas', price: 35500, income: 365 },
+  { id: 'la', name: 'Los Angeles', price: 37000, income: 380 },
 ];
 const HOME_MANAGER = 200;
 export const UPGRADES = [
@@ -153,6 +154,7 @@ export class Cities {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.open) this.open(b.dataset.open);
+      if (b.dataset.offer) this.offer(b.dataset.city, +b.dataset.offer);
       if (b.dataset.work) this.workAt(b.dataset.work);
       if (b.dataset.upgrade) this.buyUpgrade(b.dataset.upgrade);
     });
@@ -171,7 +173,7 @@ export class Cities {
       row('home', 'Point Lookout, NY (home)', 'The original MO\'NELISA on Lido Blvd.', work('home')),
       ...CITIES.map((c) => (this.owns(c.id)
         ? row(c.id, c.name, `Yours. Earns ${money(c.income)} a day. Work days here bring 25% more customers.`, work(c.id))
-        : row(c.id, c.name, `Open for ${money(c.price)}. Earns ${money(c.income)} a day.`, `<button data-open="${c.id}" ${s.money < c.price ? 'disabled' : ''}>Open (${money(c.price)})</button>`))),
+        : this.cityRow(row, c))),
     ].join('');
   }
 
@@ -198,13 +200,40 @@ export class Cities {
     this.applyUpgrades();
   }
 
+  // a city you don't own yet: the landlord's asking price, a haggle offer, and what they last said
+  cityRow(row, c) {
+    const s = this.game.save, key = 'city-' + c.id;
+    const ask = askingPrice(s, key, c.price);
+    const said = lastWords(s, key);
+    const info = `Asking ${money(ask)}${ask < c.price ? ` (was ${money(c.price)})` : ''}. Earns ${money(c.income)} a day.${said ? `<br><i class="owner-says">${said}</i>` : ''}`;
+    const offers = walkedAway(s, key) ? '<button disabled>Landlord walked away: tomorrow</button>'
+      : offerAmounts(s, key, c.price).slice(-2).map((a) => `<button data-city="${c.id}" data-offer="${a}" ${s.money < a ? 'disabled' : ''}>Offer ${money(a)}</button>`).join(' ');
+    return row(c.id, c.name, info, `${offers} <button data-open="${c.id}" ${s.money < ask ? 'disabled' : ''}>Open (${money(ask)})</button>`);
+  }
+
+  offer(id, amount) {
+    const c = city(id), s = this.game.save;
+    if (!c || this.owns(id) || s.money < amount) return;
+    const r = makeOffer(s, 'city-' + id, c.price, amount, `The ${c.name} landlord`);
+    this.game.persist();
+    if (r.deal) this.take(c, amount);
+    else { this.game.hud.toast(r.say, 'bad'); this.render(); }
+  }
+
   open(id) {
     const c = city(id), s = this.game.save;
-    if (!c || this.owns(id) || s.money < c.price) return;
-    this.game.addMoney(-c.price);
+    if (!c || this.owns(id)) return;
+    const ask = askingPrice(s, 'city-' + id, c.price);
+    if (s.money < ask) return;
+    this.take(c, ask);
+  }
+
+  take(c, price) {
+    const s = this.game.save, id = c.id;
+    this.game.addMoney(-price);
     s.cities = [...(s.cities || []), id];
     this.game.persist();
-    this.game.hud.toast(`MO'NELISA ${c.name} is open!`, 'good');
+    this.game.hud.toast(`MO'NELISA ${c.name} is open! (paid ${money(price)})`, 'good');
     this.game.audio?.cash();
     this.render();
   }

@@ -5,24 +5,25 @@
 // awning and a MO'NELISA sign, and each one helps in its own way. Buildings are generic.
 import * as THREE from 'three';
 import { textSignTexture } from './textures.js';
+import { askingPrice, offerAmounts, makeOffer, walkedAway, lastWords } from './haggle.js';
 import { money } from './data.js';
 
 export const PROPERTIES = {
-  lavender: { name: 'The lavender shop next door', price: 10000, becomes: "MO'NELISA Gelato", perk: 'Customers add dessert: +$3 on every pie and knots order.' },
-  beige: { name: 'The beige shop with the umbrellas', price: 14000, becomes: "MO'NELISA Cafe", perk: 'Sidewalk cafe: about 10% more customers, plus $60 a day from coffee.' },
-  blue: { name: 'The little light blue shop', price: 18000, becomes: "MO'NELISA Delivery", perk: 'Delivery drivers: +$120 at the end of every day.' },
-  white: { name: 'The white shop across Lido Blvd', price: 22000, becomes: "MO'NELISA Pizza School", perk: 'Your pizza school makes the shop famous: customers wait 20% longer.' },
-  brick: { name: 'The brick building across Bellmore Ave', price: 28000, becomes: "MO'NELISA Catering Hall", perk: 'Parties and catering: +$200 at the end of every day.' },
+  lavender: { name: 'The lavender shop next door', price: 1000, becomes: "MO'NELISA Gelato", perk: 'Customers add dessert: +$3 on every pie and knots order.' },
+  beige: { name: 'The beige shop with the umbrellas', price: 1500, becomes: "MO'NELISA Cafe", perk: 'Sidewalk cafe: about 10% more customers, plus $50 a day from coffee.' },
+  blue: { name: 'The little light blue shop', price: 2000, becomes: "MO'NELISA Delivery", perk: 'Delivery drivers: +$70 at the end of every day.' },
+  white: { name: 'The white shop across Lido Blvd', price: 2500, becomes: "MO'NELISA Pizza School", perk: 'Your pizza school makes the shop famous: customers wait 20% longer.' },
+  brick: { name: 'The brick building across Bellmore Ave', price: 3500, becomes: "MO'NELISA Catering Hall", perk: 'Parties and catering: +$120 at the end of every day.' },
 };
 
 // working businesses nearby (made-up versions, no real names): walk in, buy their stuff, or make
 // the owner an offer for the whole place. Bought ones keep running and pay you every day.
 export const BUSINESSES = {
-  clambar: { name: 'Dockside Clam Bar', kind: 'Seafood restaurant', price: 45000, income: 350, sign: '#1f4e79',
+  clambar: { name: 'Dockside Clam Bar', kind: 'Seafood restaurant', price: 5000, income: 160, sign: '#1f4e79',
     items: [{ id: 'lunch', label: 'Fried clam lunch', price: 12, buff: 'speed', say: 'You feel great: you walk faster today.' }, { id: 'chowder', label: 'Chowder for the crew', price: 30, buff: 'crew', say: 'Your workers are happy: they work faster today.' }] },
-  pharmacy: { name: 'Seaside Pharmacy', kind: 'Pharmacy', price: 35000, income: 280, sign: '#2e7d4f',
+  pharmacy: { name: 'Seaside Pharmacy', kind: 'Pharmacy', price: 4250, income: 140, sign: '#2e7d4f',
     items: [{ id: 'energy', label: 'Energy drink', price: 5, buff: 'speed', say: 'Wired! You walk faster today.' }, { id: 'kit', label: 'First-aid kit for the kitchen', price: 25, buff: 'patience', say: 'The shop feels safer: customers wait a little longer today.' }] },
-  library: { name: 'Seaside Library', kind: 'Public library', price: 30000, income: 150, sign: '#6b4c2e',
+  library: { name: 'Seaside Library', kind: 'Public library', price: 3500, income: 110, sign: '#6b4c2e',
     items: [{ id: 'book', label: 'Borrow a pizza history book (free)', price: 0, buff: 'tips', say: 'You tell customers pizza stories: +10% tips today.' }, { id: 'sale', label: 'Used-book sale cookbook', price: 8, buff: 'tips', say: 'New ideas: +10% tips today.' }] },
 };
 // today's boosts from things you bought next door
@@ -61,9 +62,9 @@ export class Shops {
   dailyIncome() {
     const lines = [];
     for (const [id, b] of Object.entries(BUSINESSES)) if (this.owns(id)) lines.push([b.name, b.income]);
-    if (this.owns('beige')) lines.push(['Cafe coffee', 60]);
-    if (this.owns('blue')) lines.push(['Delivery', 120]);
-    if (this.owns('brick')) lines.push(['Catering', 200]);
+    if (this.owns('beige')) lines.push(['Cafe coffee', 50]);
+    if (this.owns('blue')) lines.push(['Delivery', 70]);
+    if (this.owns('brick')) lines.push(['Catering', 120]);
     return lines;
   }
 
@@ -237,13 +238,15 @@ export class Shops {
     this.current = lot;
     const ours = this.owns(lot.id);
     const el = this.panel;
+    const ask = askingPrice(g.save, lot.id, p.price);
     el.querySelector('h2').textContent = ours ? p.becomes : p.name;
     el.querySelector('.shop-perk').textContent = ours ? `It's yours. ${p.perk}` : `For sale. Buy it and it becomes ${p.becomes}. ${p.perk}`;
-    el.querySelector('.shop-price').innerHTML = ours ? '' : `Price: <b>${money(p.price)}</b> · you have <b>${money(g.save.money)}</b>`;
+    el.querySelector('.shop-price').innerHTML = ours ? '' : `Asking: <b>${money(ask)}</b>${ask < p.price ? ` <s>${money(p.price)}</s>` : ''} · you have <b>${money(g.save.money)}</b>${this.ownerLine(lot.id)}`;
+    if (!ours) this.panel.querySelector('.shop-items').innerHTML = this.haggleButtons(lot.id, p.price);
     const buy = el.querySelector('.shop-buy');
     buy.style.display = ours ? 'none' : '';
-    buy.disabled = g.save.money < p.price;
-    buy.textContent = buy.disabled ? `Need ${money(p.price - g.save.money)} more` : `Buy it for ${money(p.price)}`;
+    buy.disabled = g.save.money < ask;
+    buy.textContent = buy.disabled ? `Need ${money(ask - g.save.money)} more` : `Pay ${money(ask)}`;
     el.querySelector('.shop-close').textContent = ours ? 'Close' : 'Leave it';
     el.style.display = 'flex';
     g.mode = 'shop';
@@ -254,12 +257,11 @@ export class Shops {
     const g = this.game, b = BUSINESSES[lot.id], el = this.panel;
     this.current = lot;
     const ours = this.owns(lot.id);
-    const tried = (g.save.offers || {})[lot.id] === g.save.day;
     el.querySelector('h2').textContent = b.name;
-    el.querySelector('.shop-perk').textContent = ours ? `It's yours now. It keeps running and pays you ${money(b.income)} at the end of every day.` : `${b.kind}. The owner says hi. Buy something, or make an offer for the whole place (asking ${money(b.price)}, earns ${money(b.income)} a day).`;
-    el.querySelector('.shop-price').innerHTML = `You have <b>${money(g.save.money)}</b>`;
+    el.querySelector('.shop-perk').textContent = ours ? `It's yours now. It keeps running and pays you ${money(b.income)} at the end of every day.` : `${b.kind}. The owner says hi. Buy something, or make an offer for the whole place (asking ${money(askingPrice(g.save, lot.id, b.price))}, earns ${money(b.income)} a day).`;
+    el.querySelector('.shop-price').innerHTML = `You have <b>${money(g.save.money)}</b>${this.ownerLine(lot.id)}`;
     const items = b.items.map((it) => `<button data-item="${it.id}" ${this.buffs[it.buff] || g.save.money < it.price ? 'disabled' : ''}>${it.label}${it.price ? ` (${money(it.price)})` : ''}${this.buffs[it.buff] ? ' ✓' : ''}</button>`);
-    const offers = ours ? [] : tried ? ['<button disabled>Offer turned down: try again tomorrow</button>'] : [0.8, 1, 1.2].map((k) => `<button data-offer="${Math.round(b.price * k)}" ${g.save.money < b.price * k ? 'disabled' : ''}>Offer ${money(Math.round(b.price * k))}${k < 1 ? ' (lowball)' : k > 1 ? ' (generous)' : ''}</button>`);
+    const offers = ours ? [] : [this.haggleButtons(lot.id, b.price, true)];
     el.querySelector('.shop-items').innerHTML = [...items, ...offers].join('');
     el.querySelector('.shop-buy').style.display = 'none';
     el.querySelector('.shop-close').textContent = 'Leave';
@@ -278,25 +280,49 @@ export class Shops {
     this.openBusiness(this.current);
   }
 
-  // the owner may say yes: a lowball usually fails, the asking price usually works, generous always does
+  // haggle buttons: a few offers under the asking price (businesses also get "pay the asking price")
+  haggleButtons(key, list, payButton = false) {
+    const g = this.game;
+    if (walkedAway(g.save, key)) return '<button disabled>The owner walked away: try again tomorrow</button>';
+    const ask = askingPrice(g.save, key, list);
+    const amounts = offerAmounts(g.save, key, list);
+    if (payButton) amounts.push(ask);
+    return amounts.map((a) => `<button data-offer="${a}" ${g.save.money < a ? 'disabled' : ''}>${a === ask ? 'Pay' : 'Offer'} ${money(a)}</button>`).join('');
+  }
+
+  ownerLine(key) {
+    const w = lastWords(this.game.save, key);
+    return w ? `<br><i class="owner-says">${w}</i>` : '';
+  }
+
+  // make an offer to the owner: deal, counter-offer, or they walk away for the day
   offer(amount) {
-    const g = this.game, lot = this.current, b = BUSINESSES[lot?.id];
-    if (!b || this.owns(lot.id) || g.save.money < amount) return;
-    const k = amount / b.price;
-    const yes = k >= 1.2 || Math.random() < (k >= 1 ? 0.7 : 0.2);
-    if (!yes) {
-      g.save.offers = { ...(g.save.offers || {}), [lot.id]: g.save.day };
-      g.persist();
-      g.hud.toast(`The owner of ${b.name} turned down ${money(amount)}. Try again tomorrow.`, 'bad');
-      return this.openBusiness(lot);
+    const g = this.game, lot = this.current;
+    const b = BUSINESSES[lot?.id], p = PROPERTIES[lot?.id], thing = b || p;
+    if (!thing || this.owns(lot.id) || g.save.money < amount) return;
+    const r = makeOffer(g.save, lot.id, thing.price, amount, b ? `The owner of ${b.name}` : 'The owner');
+    g.persist();
+    if (!r.deal) {
+      g.hud.toast(r.say, 'bad');
+      return this.open(lot);
     }
-    g.addMoney(-amount);
+    this.takeOver(lot, amount);
+    if (b) {
+      g.hud.toast(`Deal! ${b.name} is yours for ${money(amount)}. It pays you ${money(b.income)} a day.`, 'good');
+      this.openBusiness(lot);
+    } else {
+      g.hud.toast(`Deal at ${money(amount)}! Welcome to ${p.becomes}. ${p.perk}`, 'good');
+      this.close();
+    }
+  }
+
+  takeOver(lot, price) {
+    const g = this.game;
+    g.addMoney(-price);
     g.save.owned = [...(g.save.owned || []), lot.id];
     g.persist();
     this.dress(lot);
-    g.hud.toast(`Deal! ${b.name} is yours for ${money(amount)}. It pays you ${money(b.income)} a day.`, 'good');
     g.audio?.cash();
-    this.openBusiness(lot);
   }
 
   buy() {
@@ -304,13 +330,10 @@ export class Shops {
     const lot = this.current;
     if (!lot || this.owns(lot.id)) return this.close();
     const p = PROPERTIES[lot.id];
-    if (g.save.money < p.price) return;
-    g.addMoney(-p.price);
-    g.save.owned = [...(g.save.owned || []), lot.id];
-    g.persist();
-    this.dress(lot);
-    g.hud.toast(`You bought it! Welcome to ${p.becomes}. ${p.perk}`, 'good');
-    g.audio?.cash();
+    const ask = askingPrice(g.save, lot.id, p.price);
+    if (g.save.money < ask) return;
+    this.takeOver(lot, ask);
+    g.hud.toast(`You bought it for ${money(ask)}! Welcome to ${p.becomes}. ${p.perk}`, 'good');
     this.close();
   }
 
