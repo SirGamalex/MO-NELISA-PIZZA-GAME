@@ -6,7 +6,7 @@
 // as a person with their name over their head, and what they're carrying.
 // Step 2 (next): guests can make pies, serve and share stations through the host.
 import * as THREE from 'three';
-import { connect, makeCode, MAX_PLAYERS } from './net.js';
+import { connect, makeCode, validCode, MAX_PLAYERS } from './net.js';
 import { person } from './branches.js';
 import { serializePie, deserializePie } from './pie.js';
 import { SPOT } from './room.js';
@@ -201,7 +201,7 @@ export class Multiplayer {
   // ---------- joining ----------
   joinGame(code) {
     code = String(code || '').trim().toUpperCase();
-    if (this.mode || code.length !== 5) return;
+    if (this.mode || !validCode(code)) return;
     this.code = code;
     this.mode = 'joining';
     this.net = connect('shop-' + code, { maxUsers: MAX_PLAYERS });
@@ -295,6 +295,11 @@ export class Multiplayer {
     this.hostClock = w.clock;
     (w.bakes || []).forEach((b, i) => { const p = this.game.oven.decks[i]; if (p && b != null) p.setBake(b); });
     this.hostMoney = w.money;
+    // the host's computer sends these: keep only well-formed tickets (no text that could turn into page code)
+    const word = (v) => typeof v === 'string' && /^[a-z0-9_-]{1,40}$/.test(v);
+    w.tickets = (Array.isArray(w.tickets) ? w.tickets : []).filter((o) => o && Number.isInteger(o.id) && word(o.type) && word(o.status) && word(o.pizzaId)
+      && Number.isFinite(+o.timeLeft) && Number.isFinite(+o.patience)).slice(0, 60);
+    w.customers = (Array.isArray(w.customers) ? w.customers : []).filter((c) => c && Number.isInteger(c.id)).slice(0, 80);
     this.tickets = w.tickets.map((o) => ({ ...o, patience: o.patience < 0 ? Infinity : o.patience, customer: { state: o.cs, hasMenu: o.cm } }));
     // mirror the host's orders locally so your stations (register, box, plate, slice case) can use them
     const list = this.game.orders.list, ids = new Set();
@@ -398,8 +403,18 @@ export class Multiplayer {
   openLobby(asHost = false) {
     if (this.lobby) return;
     this.lobby = connect('lobby');
-    this.lobby.on('host-info', (d) => { this.publicGames.set(d.code, { ...d, seen: performance.now() }); this.render(); });
-    this.lobby.on('host-gone', (d) => { this.publicGames.delete(d.code); this.render(); });
+    // everything here comes from strangers' computers: keep only clean, checked values
+    const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
+    this.lobby.on('host-info', (d) => {
+      if (!d || !validCode(d.code)) return;
+      if (!this.publicGames.has(d.code) && this.publicGames.size >= 30) return; // cap the list
+      this.publicGames.set(d.code, {
+        code: d.code, name: String(d.name || 'Someone').slice(0, 20),
+        players: num(d.players, 1, MAX_PLAYERS), max: MAX_PLAYERS, day: num(d.day, 1, 9999), seen: performance.now(),
+      });
+      this.render();
+    });
+    this.lobby.on('host-gone', (d) => { if (d && validCode(d.code)) { this.publicGames.delete(d.code); this.render(); } });
     if (asHost) this.lobby.onJoin(() => this.announce());
   }
 

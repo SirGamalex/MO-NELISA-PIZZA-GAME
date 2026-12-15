@@ -9,8 +9,13 @@ import { joinRoom } from 'trystero';
 export const APP_ID = 'monelisa-pizza-game/v1';
 export const MAX_PLAYERS = 10;
 
+export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// a shop code is exactly 5 letters/digits from CODE_CHARS (anything else from the network is ignored)
+export function validCode(c) {
+  return typeof c === 'string' && c.length === 5 && [...c].every((ch) => CODE_CHARS.includes(ch));
+}
 export function makeCode() {
-  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const A = CODE_CHARS;
   let s = '';
   for (let i = 0; i < 5; i++) s += A[(Math.random() * A.length) | 0];
   return s;
