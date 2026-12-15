@@ -38,10 +38,25 @@ await page.reload();
 await page.waitForFunction(() => window.__game, null, { timeout: 15000 });
 const shots = tmpdir();
 await page.screenshot({ path: join(shots, 'monelisa-title.png') });
+// Settings tab on the main page: name, music, graphics, field of view
+await page.click('#btn-settings');
+await page.fill('#opt-name', 'Setty');
+await page.selectOption('#opt-gfx', 'low');
+await page.evaluate(() => { const f = document.getElementById('opt-fov'); f.value = 80; f.dispatchEvent(new Event('input')); });
+await page.click('#btn-settings-done');
+const st = await page.evaluate(() => { const g = window.__game; return { name: g.playerName, far: g.camera.far, fov: g.camera.fov, title: getComputedStyle(document.getElementById('title')).display, stored: JSON.parse(localStorage.getItem('monelisa-settings')) }; });
+console.log('settings: ' + JSON.stringify(st));
+if (st.name !== 'Setty' || st.far !== 170 || st.fov !== 80 || st.title === 'none' || st.stored.graphics !== 'low') errors.push('Settings tab did not save name/graphics/fov');
 await page.click('.slot button');
+const prefilled = await page.inputValue('#name-input');
+if (prefilled !== 'Setty') errors.push('New game did not fill in your name from Settings: ' + prefilled);
 await page.fill('#name-input', 'Tester');
 await page.click('#btn-create');
 await page.waitForTimeout(400);
+const named = await page.evaluate(() => window.__game.mp.myName);
+console.log('new game name, used for multiplayer: ' + named);
+if (named !== 'Tester') errors.push('Multiplayer name is not the name you picked: ' + named);
+await page.evaluate(() => { const g = window.__game; g.settings.graphics = 'high'; g.settings.fov = 68; g.applySettings(); });
 
 const helpers = `
   const g = window.__game;

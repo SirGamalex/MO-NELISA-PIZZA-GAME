@@ -15,7 +15,8 @@ import { buildTown } from './town.js';
 import { Traffic } from './traffic.js';
 import { Daylight, fmt, sunTimes } from './daylight.js';
 import { Hud } from './hud.js';
-import { Sfx } from './audio.js';
+import { Sfx, Music } from './audio.js';
+import { loadSettings, storeSettings, cleanName, GRAPHICS } from './settings.js';
 import { Pad, BTN } from './gamepad.js';
 import { Tutorial } from './tutorial.js';
 import { Workers, MAX_STAFF, wageFor, ROLES, NAMES, roleName } from './workers.js';
@@ -41,6 +42,8 @@ export class Game {
 
     this.hud = new Hud();
     this.audio = new Sfx();
+    this.music = new Music(this.audio);
+    this.settings = loadSettings();
     this.pad = new Pad();
     this.room = buildRoom(this.scene);
     const { lots, town, roads } = buildTown(this.scene, this.room.colliders, { x0: ROOM.minX - 0.2, x1: DINING.x1 + 0.3, frontZ: ROOM.maxZ });
@@ -97,14 +100,51 @@ export class Game {
   }
 
   // ---------- state ----------
+  // settings are for the whole game (settings.js), not per save
   applySettings() {
-    this.player.setSensitivity(this.save.settings.sensitivity);
-    this.player.padSpeed = this.save.settings.padSensitivity;
-    this.audio.volume = this.save.settings.volume;
-    const s = document.getElementById('opt-sens'), v = document.getElementById('opt-vol'), p = document.getElementById('opt-pad');
-    if (s) s.value = this.save.settings.sensitivity;
-    if (v) v.value = this.save.settings.volume;
-    if (p) p.value = this.save.settings.padSensitivity;
+    const st = this.settings;
+    this.player.setSensitivity(st.sensitivity);
+    this.player.padSpeed = st.padSensitivity;
+    this.audio.volume = st.volume;
+    this.music.setVolume(st.music);
+    const gfx = GRAPHICS[st.graphics];
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, gfx.pixelRatio));
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.camera.far = gfx.far;
+    this.camera.fov = st.fov;
+    this.camera.updateProjectionMatrix();
+    if (this.scene.fog) this.scene.fog.far = gfx.fog[1];
+    const set = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
+    set('opt-name', st.name);
+    set('opt-sens', st.sensitivity);
+    set('opt-vol', st.volume);
+    set('opt-music', st.music);
+    set('opt-pad', st.padSensitivity);
+    set('opt-gfx', st.graphics);
+    set('opt-fov', st.fov);
+    const fv = document.getElementById('opt-fov-val');
+    if (fv) fv.textContent = st.fov + '°';
+  }
+
+  // your name: what friends see in Play with friends
+  get playerName() {
+    return this.settings.name || this.save?.name || 'Pizza Maker';
+  }
+
+  showSettings(prev) {
+    this.settingsPrev = prev;
+    if (prev) prev.style.display = 'none';
+    this.applySettings();
+    this.hud.show('settings', true);
+  }
+
+  closeSettings() {
+    const name = cleanName(document.getElementById('opt-name').value);
+    if (name !== this.settings.name) { this.settings.name = name; storeSettings(this.settings); }
+    this.hud.show('settings', false);
+    if (this.settingsPrev) this.settingsPrev.style.display = 'flex';
+    this.settingsPrev = null;
+    this.mp?.render();
   }
 
   persist() {
@@ -170,14 +210,16 @@ export class Game {
   askName(i) {
     this.pendingSlot = i;
     const input = document.getElementById('name-input');
-    input.value = `Player ${i + 1}`;
+    input.value = this.settings.name || `Player ${i + 1}`;
     this.hud.show('title', false);
     this.hud.show('newgame', true);
     if (!this.pad.active) setTimeout(() => input.select(), 50);
   }
 
   createSlot() {
-    const s = store.newSave(document.getElementById('name-input').value);
+    const name = cleanName(document.getElementById('name-input').value);
+    if (name) { this.settings.name = name; storeSettings(this.settings); } // your name, kept in Settings
+    const s = store.newSave(name);
     store.saveSlot(this.pendingSlot, s);
     this.hud.show('newgame', false);
     this.slot = this.pendingSlot;
@@ -603,7 +645,7 @@ export class Game {
     });
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT') {
-        if (e.code === 'Enter') document.getElementById('btn-create').click();
+        if (e.code === 'Enter' && e.target.id === 'name-input') document.getElementById('btn-create').click();
         return;
       }
       if (e.code === 'Tab') e.preventDefault();
@@ -648,14 +690,28 @@ export class Game {
     on('tut-finish', () => this.endTutorial(true));
     on('tut-skip', () => this.endTutorial(true));
     on('btn-skip-tut', () => { this.hud.show('pause', false); this.paused = false; this.endTutorial(true); });
-    const setting = (id, key) => document.getElementById(id).addEventListener('input', (e) => {
-      this.save.settings[key] = +e.target.value;
+    const setting = (id, key, num = true) => document.getElementById(id).addEventListener('input', (e) => {
+      this.settings[key] = num ? +e.target.value : e.target.value;
+      storeSettings(this.settings);
       this.applySettings();
-      this.persist();
     });
     setting('opt-sens', 'sensitivity');
     setting('opt-vol', 'volume');
+    setting('opt-music', 'music');
     setting('opt-pad', 'padSensitivity');
+    setting('opt-gfx', 'graphics', false);
+    setting('opt-fov', 'fov');
+    document.getElementById('opt-name').addEventListener('change', (e) => {
+      this.settings.name = cleanName(e.target.value);
+      storeSettings(this.settings);
+    });
+    on('btn-settings', () => this.showSettings(document.getElementById('title')));
+    on('btn-settings-pause', () => this.showSettings(document.getElementById('pause')));
+    on('btn-settings-done', () => this.closeSettings());
+    // music can only start after you click or press something
+    const kick = () => this.music.start();
+    addEventListener('pointerdown', kick);
+    addEventListener('keydown', kick);
   }
 
   trash() {

@@ -52,7 +52,7 @@ export class Multiplayer {
 
   // where your friends are standing (cars stop for them too)
   avatarPositions() { return [...this.remotes.values()].map((r) => r.mesh.position); }
-  get myName() { return this.game.save?.name || 'Player'; }
+  get myName() { return this.game.playerName; }
 
   // ---------- hosting ----------
   hostGame(isPublic) {
@@ -445,6 +445,7 @@ export class Multiplayer {
       if (b.dataset.act === 'join') this.joinGame(el.querySelector('.mp-code')?.value);
       if (b.dataset.join) this.joinGame(b.dataset.join);
       if (b.dataset.act === 'leave') this.leave();
+      if (b.dataset.act === 'rename') this.game.showSettings(this.panel);
     });
     return el;
   }
@@ -454,7 +455,7 @@ export class Multiplayer {
     const body = this.panel.querySelector('.mp-body');
     const now = performance.now();
     for (const [k, v] of this.publicGames) if (now - v.seen > 10000) this.publicGames.delete(k);
-    const players = `<p class="mp-players"><b>In this shop (${this.count}/${MAX_PLAYERS}):</b> ${[this.myName + ' (you)', ...[...this.remotes.values()].map((r) => r.name)].join(', ')}</p>`;
+    const players = `<p class="mp-players"><b>In this shop (${this.count}/${MAX_PLAYERS}):</b> ${[this.myName + ' (you)', ...[...this.remotes.values()].map((r) => r.name)].map((n) => this.game.hud.esc(n)).join(', ')}</p>`;
     if (this.host) {
       body.innerHTML = `<p>You're hosting${this.isPublic ? ' a <b>public</b> game (anyone can find it)' : ''}. Tell your friends this code:</p><p class="mp-codebig">${this.code}</p>${players}<p class="fine">Up to 10 players and 10 hired workers. Your shop, money and customers are shared.</p><div class="buttons"><button data-act="leave">Stop hosting</button></div>`;
     } else if (this.guest || this.mode === 'joining') {
@@ -462,9 +463,9 @@ export class Multiplayer {
         : `<p>Looking for shop <b>${this.code}</b>…</p><div class="buttons"><button data-act="leave">Cancel</button></div>`;
     } else {
       const list = [...this.publicGames.values()].sort((a, b) => b.players - a.players);
-      body.innerHTML = `<h3>Host</h3><div class="buttons"><button data-act="host">Host with a code (friends only)</button><button data-act="host-public">Host a public game</button></div>
+      body.innerHTML = `<p class="mp-me">You'll show up as <b>${this.game.hud.esc(this.myName)}</b> <button data-act="rename" class="small">Change name</button></p><h3>Host</h3><div class="buttons"><button data-act="host">Host with a code (friends only)</button><button data-act="host-public">Host a public game</button></div>
         <h3>Join</h3><div class="buttons"><input class="mp-code" maxlength="5" placeholder="CODE" /><button data-act="join">Join</button></div>
-        <h3>Public games</h3>${list.length ? list.map((g) => `<div class="city-row"><div><b>${g.name}'s shop</b><br><small>Day ${g.day} · ${g.players}/${g.max} players</small></div><div><button data-join="${g.code}" ${g.players >= g.max ? 'disabled' : ''}>Join</button></div></div>`).join('') : '<p class="fine">Looking for public games… (they show up here when someone hosts one)</p>'}`;
+        <h3>Public games</h3>${list.length ? list.map((g) => `<div class="city-row"><div><b>${this.game.hud.esc(g.name)}'s shop</b><br><small>Day ${g.day} · ${g.players}/${g.max} players</small></div><div><button data-join="${g.code}" ${g.players >= g.max ? 'disabled' : ''}>Join</button></div></div>`).join('') : '<p class="fine">Looking for public games… (they show up here when someone hosts one)</p>'}`;
     }
   }
 

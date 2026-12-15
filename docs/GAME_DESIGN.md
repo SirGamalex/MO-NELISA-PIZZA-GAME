@@ -188,3 +188,8 @@ Testing: `npm run mp-test` plays two tabs on one computer; `npm run mp-online` d
 - Jump: Space (Y on a controller).
 - The green chairs that sat on the sidewalk by the west corner were removed so the sidewalk is walkable.
 - The slice case holds up to 14 pies (3 across, stacked on glass racks).
+
+## Settings and your name (Gama, 2026-12-15)
+- A Settings tab on the main page (and in the pause menu) with: your name, music volume, sound effects volume, graphics quality (Low/Medium/High: sharpness and draw distance), field of view, mouse sensitivity, controller look speed. Saved for the whole game (localStorage `monelisa-settings`), not per save.
+- New game asks your name (filled in from Settings) and saves it to Settings. That name is what friends see in Play with friends, which also shows "You'll show up as …" with a Change name button.
+- Background music: an original light accordion/mandolin-style loop made in code (src/audio.js Music), starts after your first click or key press.
