@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { connect, makeCode, MAX_PLAYERS } from './net.js';
 import { person } from './branches.js';
+import { serializePie, deserializePie } from './pie.js';
+import { SPOT } from './room.js';
 
 const SHIRTS = ['#c41e1e', '#1d6fb8', '#2a9d8f', '#e76f51', '#6d597a', '#f4a261', '#264653', '#8ab17d', '#b5838d'];
 const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
@@ -61,18 +63,46 @@ export class Multiplayer {
       if (this.count >= MAX_PLAYERS) { this.net.send('full', {}, from); return; }
       this.addRemote(from, d.name);
       this.net.send('welcome', { host: this.myName, players: [...this.remotes].map(([id, r]) => ({ id, name: r.name })) }, from);
+      this.sendKitchen(from);
       this.game.hud.toast(`${d.name} joined your shop!`, 'good');
       this.render();
     });
-    this.net.on('do', (d) => this.handleIntent(d));
+    this.net.on('do', (d, from) => this.handleIntent(d, from));
     if (isPublic) this.openLobby(true);
     this.render();
   }
 
   // a guest did something in the shop: do it for real here (the host's game is the real shop)
-  handleIntent(d) {
+  handleIntent(d, from) {
     const g = this.game, o = g.orders.list.find((x) => x.id === d.id);
     const who = d.n || 'A friend';
+    // the shared oven and shelf
+    const give = (pie, where) => { this.net.send('give', { pie: serializePie(pie), where }, from); pie.dispose(); };
+    if (d.type === 'oven-put') {
+      const pie = deserializePie(d.pie);
+      if (g.oven.decks[d.slot]) return give(pie, 'back');
+      this.placeInOven(d.slot, pie);
+      return;
+    }
+    if (d.type === 'oven-take') {
+      const pie = g.oven.decks[d.slot];
+      if (!pie || pie.pulling) return this.net.send('give', { none: true }, from);
+      g.oven.decks[d.slot] = null;
+      pie.baked = true;
+      return give(pie, 'oven');
+    }
+    if (d.type === 'shelf-put') {
+      const pie = deserializePie(d.pie);
+      if (g.shelf.slots[d.slot]) return give(pie, 'back');
+      g.shelf.place(d.slot, pie);
+      return;
+    }
+    if (d.type === 'shelf-take') {
+      const pie = g.shelf.slots[d.slot];
+      if (!pie || pie.pulling || pie.cutting) return this.net.send('give', { none: true }, from);
+      g.shelf.slots[d.slot] = null;
+      return give(pie, 'shelf');
+    }
     if (d.type === 'ringUp' && o?.status === 'register') { g.orders.ringUp(o); g.hud.toast(`${who} rang up #${o.id}.`, 'good'); }
     else if (d.type === 'cup' && o?.needsCup) g.orders.giveCup(o, who);
     else if (d.type === 'complete' && o?.status === 'open') {
@@ -88,6 +118,69 @@ export class Multiplayer {
         g.hud.toast(`${who} ${d.type === 'seat' ? 'seated' : 'handed a menu to'} #${d.id}.`, 'good');
       }
     }
+  }
+
+  placeInOven(i, pie) {
+    const g = this.game;
+    g.oven.decks[i] = pie;
+    g.scene.add(pie.group);
+    pie.group.position.set(SPOT.oven.x, g.room.props.ovenDeckYs[i] - 0.1, g.room.props.ovenZ);
+    pie.group.rotation.set(0, 0, 0);
+    pie.group.scale.setScalar(1);
+  }
+
+  // host: what's in the oven and on the shelf (sent again whenever it changes)
+  kitchenKey(p) { return p ? `${p.id}:${p.baked ? 1 : 0}:${p.cuts?.length || 0}` : ''; }
+  kitchenSig() { const g = this.game; return [...g.oven.decks, ...g.shelf.slots].map((p) => this.kitchenKey(p)).join('|'); }
+  sendKitchen(to) {
+    const g = this.game;
+    const pack = (p) => (p && p.kind === 'pie' ? { k: this.kitchenKey(p), d: serializePie(p) } : null);
+    this.net.send('kitchen', { oven: g.oven.decks.map(pack), shelf: g.shelf.slots.map(pack) }, to);
+  }
+
+  // guest: show the host's oven and shelf (pies you can pull or pick up)
+  applyKitchen(k) {
+    const g = this.game;
+    const sync = (arr, i, e, place) => {
+      const cur = arr[i];
+      if ((cur?.mpKey || null) === (e?.k || null)) return;
+      if (cur) { cur.dispose(); arr[i] = null; }
+      if (e) { const p = deserializePie(e.d); p.mpKey = e.k; place(i, p); }
+    };
+    k.oven.forEach((e, i) => sync(g.oven.decks, i, e, (j, p) => this.placeInOven(j, p)));
+    k.shelf.forEach((e, i) => sync(g.shelf.slots, i, e, (j, p) => g.shelf.place(j, p)));
+    if (g.active === g.oven || g.active === g.shelf) g.refreshStationUI();
+  }
+
+  // guest: put what you're holding in the shared oven / on the shared shelf
+  sharedPut(where, slot) {
+    const g = this.game, pie = g.held;
+    if (!pie) return;
+    if (pie.kind !== 'pie') return g.hud.toast(`Garlic knots can't go in the shared ${where} yet. Box them at the box station.`, 'bad');
+    this.net.send('do', { type: where + '-put', slot, pie: serializePie(pie), n: this.myName }, this.hostId);
+    g.setHeld(null);
+    pie.dispose();
+    g.audio?.thud();
+    g.refreshStationUI();
+  }
+
+  sharedTake(where, slot) {
+    if (this.pending && performance.now() - this.pending < 3000) return;
+    this.pending = performance.now();
+    this.net.send('do', { type: where + '-take', slot, n: this.myName }, this.hostId);
+  }
+
+  receivePie(d) {
+    const g = this.game;
+    this.pending = 0;
+    if (d.none || !d.pie) { g.hud.toast('Someone else got to it first.', 'bad'); return; }
+    const pie = deserializePie(d.pie);
+    if (g.held) { g.hud.toast('Hands full: it went back.', 'bad'); this.net.send('do', { type: 'shelf-put', slot: g.shelf.slots.findIndex((x) => !x), pie: d.pie, n: this.myName }, this.hostId); pie.dispose(); return; }
+    g.setHeld(pie);
+    g.audio?.thud();
+    if (d.where === 'oven') { const b = pie.bake; g.hud.toast(b < 0.9 ? 'Pulled early: underbaked.' : b > 1.3 ? 'Burnt!' : b > 1.12 ? 'A little dark.' : 'Perfect bake!', b >= 0.9 && b <= 1.12 ? 'good' : 'bad'); }
+    if (d.where === 'back') g.hud.toast('That spot was taken: you got it back.', 'bad');
+    g.refreshStationUI();
   }
 
   // guest: ask the host's game to do something
@@ -121,6 +214,8 @@ export class Multiplayer {
     });
     this.net.on('full', () => { this.game.hud.toast('That shop is full (10 players).', 'bad'); this.leave(); });
     this.net.on('world', (w) => this.applyWorld(w));
+    this.net.on('kitchen', (k) => { if (this.guest) this.applyKitchen(k); });
+    this.net.on('give', (d) => this.receivePie(d));
     this.closeLobby();
     this.render();
     setTimeout(() => { if (this.mode === 'joining') { this.game.hud.toast(`Couldn't find a shop with code ${code}.`, 'bad'); this.leave(); } }, 20000);
@@ -178,10 +273,14 @@ export class Multiplayer {
     for (const o of g.orders.list) o.status = 'gone';
     g.customers.clear();
     for (const w of g.workers.list) w.group.visible = false;
+    // your own oven and shelf are swapped for the host's
+    g.oven.decks.forEach((p, i) => { p?.dispose(); g.oven.decks[i] = null; });
+    g.shelf.slots.forEach((p, i) => { p?.dispose(); g.shelf.slots[i] = null; });
   }
 
   applyWorld(w) {
     this.hostClock = w.clock;
+    (w.bakes || []).forEach((b, i) => { const p = this.game.oven.decks[i]; if (p && b != null) p.setBake(b); });
     this.hostMoney = w.money;
     this.tickets = w.tickets.map((o) => ({ ...o, patience: o.patience < 0 ? Infinity : o.patience, customer: { state: o.cs, hasMenu: o.cm } }));
     // mirror the host's orders locally so your stations (register, box, plate, slice case) can use them
@@ -241,6 +340,7 @@ export class Multiplayer {
     const g = this.game;
     return {
       clock: g.orders.clock(),
+      bakes: g.oven.decks.map((p) => (p ? +p.bake.toFixed(3) : null)),
       money: g.save.money,
       customers: g.customers.list.filter((c) => c.state !== 'leaving').map((c) => ({ id: c.order.id, x: +c.group.position.x.toFixed(2), z: +c.group.position.z.toFixed(2), y: +c.group.position.y.toFixed(2), r: +c.group.rotation.y.toFixed(2), s: c.state, m: !!c.hasMenu, st: c.order.status })),
       workers: g.workers.list.map((w, i) => ({ i, x: +w.group.position.x.toFixed(2), z: +w.group.position.z.toFixed(2), r: +w.group.rotation.y.toFixed(2), c: w.group.userData.carry?.visible ? 1 : 0, n: w.name })),
@@ -268,6 +368,8 @@ export class Multiplayer {
     if (this.host) {
       this.worldT = (this.worldT || 0) - dt;
       if (this.worldT <= 0 && this.remotes.size) { this.worldT = 0.2; this.net.send('world', this.worldSnapshot()); }
+      const sig = this.kitchenSig();
+      if (sig !== this.lastKitchen && this.remotes.size) { this.lastKitchen = sig; this.sendKitchen(); }
       this.announceT = (this.announceT || 0) - dt;
       if (this.lobby && this.announceT <= 0) { this.announceT = 3; this.announce(); }
     }

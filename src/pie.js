@@ -58,6 +58,7 @@ export class Pie {
     this.bake = 0;
     this.baked = false; // has been in and out of the oven
     this.cuts = [];
+    this.pieceList = []; // every topping piece {i, u, v, p} so the pie can be sent to other players
     this.tintables = [];
 
     this.group = new THREE.Group();
@@ -325,6 +326,7 @@ export class Pie {
     mesh.rotation.y = Math.random() * Math.PI * 2;
     this.pieces.add(mesh);
     this.counts.set(ingId, (this.counts.get(ingId) || 0) + 1);
+    this.pieceList.push({ i: ingId, u: +u.toFixed(3), v: +v.toFixed(3), p: phase });
     return true;
   }
 
@@ -413,6 +415,47 @@ export class Pie {
     });
     this.texture?.dispose();
   }
+}
+
+// ---------- sending a pie to another player (multiplayer) ----------
+const toB64 = (u8) => btoa(String.fromCharCode(...u8));
+const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+export function serializePie(p) {
+  return {
+    base: p.base, t: p.targetPizzaId, o: p.orderId, per: p.personal, fl: p.floured, pr: p.pressed, cf: p.centerFirst,
+    sd: p.stretchDone, rd: p.rimDamage, r: [...p.radius].map((x) => +x.toFixed(3)), ev: p.events, mess: p.mess,
+    bake: p.bake, bk: p.baked, cuts: p.cuts, pcs: p.pieceList,
+    g: Object.fromEntries([...p.grids].map(([k, v]) => [k, toB64(v)])),
+    img: p.stretchDone && p.canvas ? p.canvas.toDataURL('image/png') : null,
+  };
+}
+
+export function deserializePie(d) {
+  const p = new Pie({ base: d.base, targetPizzaId: d.t, orderId: d.o, personal: d.per });
+  if (d.fl) p.flour();
+  p.rimDamage = d.rd || 0;
+  if (d.pr) {
+    p.press(0, 0);
+    p.centerFirst = d.cf;
+    p.radius.set(d.r);
+    if (d.sd) p.finishStretch(); else p.updateStretchMesh();
+  }
+  if (d.sd) {
+    for (const pc of d.pcs || []) p.addPiece(pc.i, pc.u, pc.v, pc.p);
+    for (const [k, v] of Object.entries(d.g || {})) p.grids.set(k, fromB64(v));
+    if (d.img) {
+      const im = new Image();
+      im.onload = () => { p.ctx.drawImage(im, 0, 0); p.texture.needsUpdate = true; };
+      im.src = d.img;
+    }
+    for (const c of d.cuts || []) { p.cuts.push(c); p.drawCut(c); }
+  }
+  p.events = d.ev || [];
+  p.mess = d.mess || 0;
+  p.baked = !!d.bk;
+  p.setBake(d.bake || 0);
+  return p;
 }
 
 // A finished, cut pie (used to stock the slice case at the start of each day).

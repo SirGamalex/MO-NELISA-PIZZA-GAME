@@ -83,6 +83,21 @@ await tick(20);
 const H = await a.evaluate(([rid, sid]) => { const g = window.__game; const o = g.orders.list.find((x) => x.id === rid); const c = g.customers.list.find((x) => x.order.id === sid); return { status: o?.status, money: g.save.money, diner: c?.state }; }, [rang, seated]);
 console.log('guest rang up #' + rang + ', serve ' + served + ', seated #' + seated + ' -> host sees', JSON.stringify(H));
 if (rang == null || served !== 'ok' || H.status !== 'done' || !(H.money > 0) || seated == null || H.diner === 'host') throw new Error('guest actions did not reach the host\'s shop');
+// step 3: one shared oven and shelf. The guest slides a pie into the host's oven, sees it bake, pulls it, sets it on the shelf.
+await b.evaluate(() => { const g = window.__game; const pz = g.orders.menu[1]; const p = window.__makeReadyPie(pz); p.baked = false; p.setBake(0); p.cuts = []; g.setHeld(p); g.oven.useDeck(0); });
+await tick(30);
+const inOven = await a.evaluate(() => { const p = window.__game.oven.decks[0]; return p ? { name: p.targetPizzaId, bake: +p.bake.toFixed(2), pieces: p.pieceList.length } : null; });
+const guestSees = await b.evaluate(() => { const p = window.__game.oven.decks[0]; return p ? +p.bake.toFixed(2) : null; });
+await b.evaluate(() => window.__game.oven.useDeck(0));
+await tick(20);
+const pulled = await b.evaluate(() => { const h = window.__game.held; return h ? { baked: h.baked, bake: +h.bake.toFixed(2), pieces: h.pieceList.length } : null; });
+const hostDeck = await a.evaluate(() => !!window.__game.oven.decks[0]);
+await b.evaluate(() => window.__game.shelf.put(1));
+await tick(20);
+const onShelf = await a.evaluate(() => { const p = window.__game.shelf.slots[1]; return p ? p.targetPizzaId : null; });
+const guestShelf = await b.evaluate(() => !!window.__game.shelf.slots[1]);
+console.log('shared oven: host has', JSON.stringify(inOven), '| guest sees bake', guestSees, '| guest pulled', JSON.stringify(pulled), '| host deck still full', hostDeck, '| on host shelf', onShelf, '| guest sees shelf', guestShelf);
+if (!inOven || inOven.pieces < 1 || guestSees == null || !pulled?.baked || hostDeck || !onShelf || !guestShelf) throw new Error('shared oven/shelf did not work');
 const real = errors.filter((e) => !e.includes('Pointer Lock') && !e.includes('WebSocket connection')); // a few public relays are always down // headless browsers can't lock the mouse
 if (real.length) throw new Error('console errors:\n' + real.join('\n'));
 console.log(`Multiplayer test OK${online ? ' (over the internet)' : ''}.`);

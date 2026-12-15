@@ -441,6 +441,7 @@ class Shelf extends Station {
     const g = this.game;
     const p = g.held;
     if (!p || this.slots[i]) return;
+    if (g.mp?.guest) return g.mp.sharedPut('shelf', i); // one shelf for everyone: the host's
     g.setHeld(null);
     this.place(i, p);
     g.audio?.thud();
@@ -459,6 +460,7 @@ class Shelf extends Station {
     const g = this.game;
     const p = this.slots[i];
     if (!p || g.held) return;
+    if (g.mp?.guest) return g.mp.sharedTake('shelf', i);
     this.slots[i] = null;
     g.setHeld(p);
     g.audio?.thud();
@@ -514,6 +516,11 @@ class OvenStation extends Station {
   useDeck(i) {
     const g = this.game;
     const p = this.decks[i];
+    if (g.mp?.guest) { // one oven for everyone: the host's
+      if (p) { if (g.held) return g.hud.toast('Hands full!'); return g.mp.sharedTake('oven', i); }
+      if (g.held) return g.mp.sharedPut('oven', i);
+      return;
+    }
     if (p) {
       if (g.held) return g.hud.toast('Hands full!');
       this.decks[i] = null;
@@ -539,10 +546,11 @@ class OvenStation extends Station {
     if (hits.length) this.useDeck(hits[0].object.userData.deck);
   }
   update(dt) {
+    const guest = this.game.mp?.guest; // in a friend's shop the host's oven does the baking
     this.decks.forEach((p, i) => {
       const m = this.doorMats[i];
       if (!p) { m.emissive.set('#000000'); return; }
-      p.setBake(Math.min(2, p.bake + this.bakeRate(p) * dt));
+      if (!guest) p.setBake(Math.min(2, p.bake + this.bakeRate(p) * dt));
       m.emissive.set(p.bake > 1.3 ? '#5a1a00' : '#a04a10').multiplyScalar(0.4 + 0.3 * Math.sin(performance.now() / 300 + i));
     });
   }
