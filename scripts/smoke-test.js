@@ -202,6 +202,24 @@ const day = await page.evaluate(`(async () => { ${helpers}
   // the oven worker pulls your pie when it's done and sets it on the shelf; with no cutter they cut it too
   const mine = window.__makeReadyPie(g.orders.menu[0]);
   mine.baked = false; mine.setBake(0.6); g.oven.decks[2] = mine; g.scene.add(mine.group);
+  // you can seat a diner and hand them a menu yourself (look at them and press E)
+  const dineO = g.orders.spawn({ type: 'dine', pizzaId: g.orders.menu[0].id });
+  const diner = dineO.customer;
+  for (let i = 0; i < 300 && diner.state !== 'host'; i++) g.customers.update(0.1, g.camera);
+  const dp = diner.group.position;
+  g.camera.position.set(dp.x - 1.2, 1.65, dp.z); g.camera.lookAt(dp.x, 1.1, dp.z);
+  const seenDiner = g.findDiner();
+  const seatPrompt = seenDiner?.wants;
+  if (seenDiner) g.helpDiner(seenDiner);
+  for (let i = 0; i < 300 && diner.state !== 'seated'; i++) g.customers.update(0.1, g.camera);
+  const dp2 = diner.group.position;
+  g.camera.position.set(dp2.x - 1.2, 1.65, dp2.z); g.camera.lookAt(dp2.x, 1.1, dp2.z);
+  const seen2 = g.findDiner();
+  const menuPrompt = seen2?.wants;
+  if (seen2) g.helpDiner(seen2);
+  log.push('you seat/menu a diner: ' + seatPrompt + ' then ' + menuPrompt + ', has menu ' + !!diner.hasMenu);
+  if (seatPrompt !== 'seat' || menuPrompt !== 'menu' || !diner.hasMenu) throw new Error('could not seat a diner or hand them a menu yourself');
+  g.camera.position.set(-4.15, 1.65, -3.0);
   // a kid brings a drawing: walk in, ask, say yes, it goes on the board and is saved
   const drawsBefore = (g.save.drawings || []).length;
   const kid = g.kids.spawn();

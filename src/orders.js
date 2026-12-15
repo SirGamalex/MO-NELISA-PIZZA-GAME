@@ -93,7 +93,7 @@ export class Orders {
     }
     for (const o of this.active) {
       if (o.patience === Infinity) continue;
-      o.timeLeft -= dt;
+      o.timeLeft -= o.status === 'seating' ? dt * 0.4 : dt; // diners waiting to be seated / for a menu are more patient
       if (o.timeLeft <= 0) this.expire(o);
     }
   }

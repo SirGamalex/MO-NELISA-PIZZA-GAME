@@ -150,3 +150,7 @@ Every shop or business you own in Point Lookout can have its own crew, separate 
 
 Gama (2026-12-15): never more than 10 customers at once, even in a rush, and 7 outside rushes. Arrivals are slower than before, and fewer extra customers come per worker.
 
+## Seating diners and handing out menus yourself
+
+Gama (2026-12-15): you can do the waiter's job too. Look at a diner waiting by the dining-room door and press E (A) to seat them, then look at them at their table and press E (A) again to hand them a menu. Diners who are waiting to be seated or for a menu lose patience at 40% of the normal speed, so they don't walk out before you get to them.
+

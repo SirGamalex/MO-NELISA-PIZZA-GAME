@@ -435,6 +435,35 @@ export class Game {
     this.hud.toast(`${name} ${how}: ${it.name}, ${'★'.repeat(res.stars)} (${money(pay + tip)})`, 'good');
   }
 
+  // a diner you can help: seat someone waiting by the door, or hand a seated table a menu
+  findDiner() {
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    let best = null, bestAng = 0.5;
+    for (const c of this.customers.list) {
+      const wants = c.state === 'host' ? 'seat' : c.state === 'seated' && c.order.status === 'seating' && !c.hasMenu ? 'menu' : null;
+      if (!wants) continue;
+      const to = c.group.position.clone().setY(1.1).sub(this.camera.position);
+      if (Math.hypot(to.x, to.z) > 2.4) continue;
+      const ang = dir.angleTo(to.normalize());
+      if (ang < bestAng) { bestAng = ang; best = c; }
+    }
+    if (best) best.wants = best.state === 'host' ? 'seat' : 'menu';
+    return best;
+  }
+
+  helpDiner(c) {
+    if (c.state === 'host') {
+      if (!this.customers.seat(c)) { this.hud.toast('Every table is full. They have to wait.', 'bad'); return; }
+      this.hud.toast(`Seated #${c.order.id}. Now bring them a menu.`, 'good');
+    } else if (c.state === 'seated' && !c.hasMenu) {
+      this.customers.giveMenu(c);
+      this.talk.react(c, 'seated', { cooldown: 0, chance: 1 });
+      this.hud.toast(`You handed #${c.order.id} a menu.`, 'good');
+    }
+    this.audio?.thud();
+  }
+
   // the worker you're looking at, close enough to hand something to
   findWorker() {
     const dir = new THREE.Vector3();
@@ -572,7 +601,8 @@ export class Game {
       }
       if (e.code === 'Enter' && this.tutorial?.isFinal) { this.endTutorial(true); return; }
       if (this.mode === 'walk' && this.player.locked) {
-        if (e.code === 'KeyE' && this.focusShop) this.shops.open(this.focusShop);
+        if (e.code === 'KeyE' && this.focusDiner) this.helpDiner(this.focusDiner);
+        else if (e.code === 'KeyE' && this.focusShop) this.shops.open(this.focusShop);
         else if (e.code === 'KeyE' && this.focusKid) this.kids.accept(this.focusKid);
         else if (e.code === 'KeyE' && this.focusWorker) this.handTo(this.focusWorker);
         else if (e.code === 'KeyE' && this.focus) this.enterStation(this.focus);
@@ -669,7 +699,8 @@ export class Game {
 
     if (this.mode === 'walk') {
       if (this.paused) this.pause(false);
-      if (p.pressed(BTN.A) && this.focusShop) this.shops.open(this.focusShop);
+      if (p.pressed(BTN.A) && this.focusDiner) this.helpDiner(this.focusDiner);
+      else if (p.pressed(BTN.A) && this.focusShop) this.shops.open(this.focusShop);
       else if (p.pressed(BTN.A) && this.focusKid) this.kids.accept(this.focusKid);
       else if (p.pressed(BTN.A) && this.focusWorker) this.handTo(this.focusWorker);
       else if (p.pressed(BTN.A) && this.focus) this.enterStation(this.focus);
@@ -750,11 +781,14 @@ export class Game {
       this.focus = this.findFocus();
       this.focusWorker = this.held ? this.findWorker() : null;
       this.focusKid = this.focusWorker ? null : this.kids.find();
-      this.focusShop = this.focusWorker || this.focusKid || this.focus ? null : this.shops.find();
+      this.focusDiner = this.held || this.focusWorker || this.focusKid ? null : this.findDiner();
+      if (this.focusDiner && this.focus && this._stationAng < 0.25) this.focusDiner = null; // clearly aiming at a station
+      this.focusShop = this.focusWorker || this.focusKid || this.focus || this.focusDiner ? null : this.shops.find();
       if (this.focusWorker && this.focus && this._stationAng < this._workerAng) this.focusWorker = null; // aiming more at the station
       this.hud.crosshair(true);
       const use = this.pad.active ? 'A' : 'E';
-      this.hud.prompt(this.focusShop ? `${use}: ${this.shops.promptFor(this.focusShop)}`
+      this.hud.prompt(this.focusDiner ? `${use}: ${this.focusDiner.wants === 'seat' ? 'seat them at a table' : 'hand them a menu'}`
+        : this.focusShop ? `${use}: ${this.shops.promptFor(this.focusShop)}`
         : this.focusKid ? `${use}: say yes and pin their drawing on the board`
         : this.focusWorker ? `${use}: hand it to ${this.focusWorker.name} (${roleName(this.focusWorker.role)})`
         : this.focus ? `${use}: ${this.focus.name}` : this.held ? `${this.pad.active ? 'X' : 'Q'}: throw away` : '');
