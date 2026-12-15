@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { textSignTexture } from './textures.js';
 import { askingPrice, offerAmounts, makeOffer, walkedAway, lastWords } from './haggle.js';
+import { BRANCH_MAX_CREW, BRANCH_WAGE } from './branches.js';
 import { money } from './data.js';
 
 export const PROPERTIES = {
@@ -223,6 +224,7 @@ export class Shops {
       const b = e.target.closest('button');
       if (b?.dataset.item) this.buyItem(b.dataset.item);
       if (b?.dataset.offer) this.offer(+b.dataset.offer);
+      if (b?.dataset.crew) { this.game.branches.hire(this.current.id, +b.dataset.crew); this.open(this.current); }
     });
     document.body.appendChild(el);
     el.querySelector('.shop-buy').addEventListener('click', () => this.buy());
@@ -242,7 +244,7 @@ export class Shops {
     el.querySelector('h2').textContent = ours ? p.becomes : p.name;
     el.querySelector('.shop-perk').textContent = ours ? `It's yours. ${p.perk}` : `For sale. Buy it and it becomes ${p.becomes}. ${p.perk}`;
     el.querySelector('.shop-price').innerHTML = ours ? '' : `Asking: <b>${money(ask)}</b>${ask < p.price ? ` <s>${money(p.price)}</s>` : ''} · you have <b>${money(g.save.money)}</b>${this.ownerLine(lot.id)}`;
-    if (!ours) this.panel.querySelector('.shop-items').innerHTML = this.haggleButtons(lot.id, p.price);
+    this.panel.querySelector('.shop-items').innerHTML = ours ? this.crewButtons(lot.id) : this.haggleButtons(lot.id, p.price);
     const buy = el.querySelector('.shop-buy');
     buy.style.display = ours ? 'none' : '';
     buy.disabled = g.save.money < ask;
@@ -261,7 +263,7 @@ export class Shops {
     el.querySelector('.shop-perk').textContent = ours ? `It's yours now. It keeps running and pays you ${money(b.income)} at the end of every day.` : `${b.kind}. The owner says hi. Buy something, or make an offer for the whole place (asking ${money(askingPrice(g.save, lot.id, b.price))}, earns ${money(b.income)} a day).`;
     el.querySelector('.shop-price').innerHTML = `You have <b>${money(g.save.money)}</b>${this.ownerLine(lot.id)}`;
     const items = b.items.map((it) => `<button data-item="${it.id}" ${this.buffs[it.buff] || g.save.money < it.price ? 'disabled' : ''}>${it.label}${it.price ? ` (${money(it.price)})` : ''}${this.buffs[it.buff] ? ' ✓' : ''}</button>`);
-    const offers = ours ? [] : [this.haggleButtons(lot.id, b.price, true)];
+    const offers = ours ? [this.crewButtons(lot.id)] : [this.haggleButtons(lot.id, b.price, true)];
     el.querySelector('.shop-items').innerHTML = [...items, ...offers].join('');
     el.querySelector('.shop-buy').style.display = 'none';
     el.querySelector('.shop-close').textContent = 'Leave';
@@ -288,6 +290,13 @@ export class Shops {
     const amounts = offerAmounts(g.save, key, list);
     if (payButton) amounts.push(ask);
     return amounts.map((a) => `<button data-offer="${a}" ${g.save.money < a ? 'disabled' : ''}>${a === ask ? 'Pay' : 'Offer'} ${money(a)}</button>`).join('');
+  }
+
+  // hire this shop's own crew (separate from the pizzeria's)
+  crewButtons(id) {
+    const br = this.game.branches, n = br.crew(id);
+    const info = `<p class="crew-line">Crew here: <b>${n}</b> of ${BRANCH_MAX_CREW} ($${BRANCH_WAGE} a day each). ${n ? 'Customers come in and buy stuff all day.' : 'Hire a crew and customers start coming in.'}</p>`;
+    return info + `<button data-crew="1" ${n >= BRANCH_MAX_CREW ? 'disabled' : ''}>Hire a worker</button><button data-crew="-1" ${n ? '' : 'disabled'}>Let one go</button>`;
   }
 
   ownerLine(key) {

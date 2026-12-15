@@ -7,7 +7,9 @@ export const DAY_LENGTH = 420; // seconds of real time per shift
 // Customers are patient (Gama asked for longer waits).
 const MERCH = [['T-shirt', 25], ['hat', 20], ['mug', 15], ['hoodie', 45]];
 export const PATIENCE = { register: 150, togo: 480, dine: 540, slice: 200 };
-const MAX_OPEN = 4; // with no workers; every worker adds more (so the shop stays slammed)
+const MAX_OPEN = 3; // with no workers; every worker adds a little more
+// Gama (2026-12-15): never more than 10 customers at once, even in a rush; 7 outside rushes
+const CAP_RUSH = 10, CAP_NORMAL = 7;
 // rushes, as a fraction of the shift (11 AM - 9 PM): lunch ~12:00-1:30, dinner ~6:00-7:30
 const RUSHES = [{ name: 'Lunch rush', from: 0.1, to: 0.25 }, { name: 'Dinner rush', from: 0.7, to: 0.85 }];
 
@@ -64,12 +66,13 @@ export class Orders {
           this.game.hud.toast(`${rush.name}! Here they come...`, 'bad');
         } else if (!rush) this.rushName = null;
         if (this.nextSpawn <= 0) {
-          const maxOpen = MAX_OPEN + staff * 3 + (rush ? 2 + staff : 0);
+          const maxOpen = Math.min(rush ? CAP_RUSH : CAP_NORMAL, MAX_OPEN + staff * 2 + (rush ? 3 : 0));
+          const here = () => Math.max(this.active.length, this.game.customers?.list?.filter((c) => c.state !== 'leaving').length ?? 0);
           // more workers = more customers; rushes bring groups through the door at once
-          const group = rush ? 1 + Math.floor(Math.random() * (2 + Math.min(2, staff))) : staff >= 2 && Math.random() < 0.3 ? 2 : 1;
-          for (let k = 0; k < group && this.active.length < maxOpen; k++) this.spawn();
+          const group = rush ? 1 + Math.floor(Math.random() * Math.min(3, 1 + staff)) : staff >= 2 && Math.random() < 0.25 ? 2 : 1;
+          for (let k = 0; k < group && here() < maxOpen; k++) this.spawn();
           const busy = 1 - Math.min(0.35, this.day * 0.04);
-          this.nextSpawn = ((34 + Math.random() * 26) * busy) / (1 + staff * 0.75) / (rush ? 1.8 : 1) / (this.game.shops?.customerBoost ?? 1) / (this.game.cities?.customerBoost ?? 1);
+          this.nextSpawn = ((34 + Math.random() * 26) * busy) / (1 + staff * 0.45) / (rush ? 1.5 : 1) / (this.game.shops?.customerBoost ?? 1) / (this.game.cities?.customerBoost ?? 1);
         }
       }
     }

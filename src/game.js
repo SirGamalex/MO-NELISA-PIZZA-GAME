@@ -6,6 +6,7 @@ import { Orders } from './orders.js';
 import { Customers, setTalk } from './customers.js';
 import { Talk } from './talk.js';
 import { Kids } from './kids.js';
+import { Branches } from './branches.js';
 import { Shops } from './shops.js';
 import { Cities } from './cities.js';
 import { buildTown } from './town.js';
@@ -53,6 +54,7 @@ export class Game {
     this.talk = new Talk();
     this.kids = new Kids(this);
     this.shops = new Shops(this, this.lots);
+    this.branches = new Branches(this);
     this.cities = new Cities(this, this.townGroup);
     this.daylight = new Daylight(this.scene, this.room.props);
     this.customers.onOrdered = (o) => this.orders.printDine(o);
@@ -339,6 +341,7 @@ export class Game {
     this.customers.clear();
     this.kids.reset();
     this.shops.refresh();
+    this.branches.reset();
     this.talk?.clear();
     this.workers.reset();
     this.orders.reset(this.orders.day);
@@ -352,7 +355,7 @@ export class Game {
     const day = this.save.day;
     st.wages = (this.workedToday || 0) * wageFor(day);
     this.addMoney(-st.wages);
-    st.shops = [...this.shops.dailyIncome(), ...this.cities.dailyIncome()];
+    st.shops = [...this.shops.dailyIncome(), ...this.branches.dailyIncome(), ...this.cities.dailyIncome()];
     for (const [, n] of st.shops) this.addMoney(n);
     this.save.totalServed += st.served;
     const shopIncome = st.shops.reduce((a, [, n]) => a + n, 0);
@@ -738,6 +741,7 @@ export class Game {
       if (!this.tutorial) this.talk.banter(dt, this.workers.list, this.customers.list);
       this.workers.update(dt * this.shops.crewBoost);
       if (!this.tutorial) this.kids.update(dt, this.people());
+      if (!this.tutorial) this.branches.update(dt);
       this.tutorial?.update(dt);
       if (!this.tutorial && this.orders.dayOver && this.orders.active.length === 0 && this.mode === 'walk') this.endDay();
     }

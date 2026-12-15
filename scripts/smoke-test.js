@@ -220,6 +220,12 @@ const day = await page.evaluate(`(async () => { ${helpers}
   g.shops.open(seen); g.shops.buy();
   log.push('shop sign seen: ' + (seen && seen.id) + ', owned: ' + g.save.owned.join(',') + ', mode after: ' + g.mode + ', daily shop income: ' + JSON.stringify(g.shops.dailyIncome()));
   if (!seen || !g.shops.owns('brick') || g.mode !== 'walk') throw new Error('could not buy the shop');
+  // hire a crew for the catering hall you just bought: customers walk in and buy stuff
+  g.shops.open(seen); g.shops.panel.querySelector('[data-crew="1"]').click(); g.shops.panel.querySelector('[data-crew="1"]').click(); g.shops.close();
+  for (let i = 0; i < 1200; i++) g.branches.update(0.25);
+  const brLine = g.branches.dailyIncome();
+  log.push('second shop: crew ' + g.branches.crew('brick') + ', workers standing ' + (g.branches.crews.brick || []).length + ', ' + JSON.stringify(brLine));
+  if (g.branches.crew('brick') !== 2 || !(g.branches.sales.brick > 0)) throw new Error('second shop crew/customers did not work');
   // open a location in New York City, work a day there (city outside), then go home
   // a working neighbour: buy an energy drink, then haggle for it
   const biz = g.shops.lots.find((l) => l.id === 'pharmacy');

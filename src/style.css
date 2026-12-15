@@ -136,3 +136,4 @@ body.in-menu #app, body.in-menu #hud { visibility: hidden; }
 .shop-items { display: flex; flex-direction: column; gap: 6px; }
 
 .owner-says { color: #ffd27a; font-size: 0.95em; }
+.crew-line { flex-basis: 100%; margin: 4px 0; }

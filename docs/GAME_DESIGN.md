@@ -142,3 +142,11 @@ Three nearby businesses are open and running (made-up names, not the real neighb
 
 Every owner (the shops next door, the working businesses, and the landlords in other cities) can be haggled with. You see the asking price and offer buttons at 70%, 80% and 90% of it, plus paying the asking price. Each owner has a secret lowest price for the day, between 75% and 92% of the list price. Offer at or above it and it's a deal. A bit under and they counter halfway, which lowers the asking price for the rest of the day. Way under and they walk away until tomorrow. What the owner said shows under the price.
 
+## Crews for your other Point Lookout shops
+
+Every shop or business you own in Point Lookout can have its own crew, separate from the pizzeria's (up to 4, $10 a day each). Press E on the sign or owner inside and use Hire a worker / Let one go. With a crew, made-up customers walk in off the sidewalk, buy something at the counter and leave. More crew means more customers. At the end of the day each shop adds its sales minus its crew's wages. What one customer spends is my guess: gelato $6, cafe $5, delivery $9, pizza school $12, catering $15, clam bar $14, pharmacy $9, library $2.
+
+## Customer limits
+
+Gama (2026-12-15): never more than 10 customers at once, even in a rush, and 7 outside rushes. Arrivals are slower than before, and fewer extra customers come per worker.
+

@@ -321,6 +321,12 @@ export class Workers {
         else if (w.role !== 'server' && w.role !== 'any' && !w.home) { w.home = true; this.goTo(w, HOME[w.role]); } // wait at their station
         continue;
       }
+      // the oven worker drops a line ticket to pull YOUR pie before it burns
+      if (w.role === 'oven' && w.job.kind === 'pipe' && !w.job.carrying
+        && this.game.oven.decks.some((pie) => pie && pie.bake >= 0.85 && !pie.pulling) && this.game.shelf.slots.some((x) => !x)) {
+        this.drop(w);
+        continue;
+      }
       // order gone (walked out / finished by you)?
       const o = w.job.order;
       if (o && w.job.kind === 'cup' && !o.needsCup) { this.drop(w); continue; }
